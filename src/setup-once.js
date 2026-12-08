@@ -222,7 +222,7 @@ async function run() {
   }
 
   await publishServerGuides(guild);
-  console.log("MADARA GAMING setup and welcome/rules publishing completed.");
+  console.log("MADARA GAMING setup, roles, channels, welcome and rules are ready.");
 }
 
 client.once("ready", async () => {
