@@ -56,7 +56,8 @@ const structure = [
 async function postOnce(channel, marker, payload) {
   if (!channel || !channel.isTextBased()) return;
   const recent = await channel.messages.fetch({ limit: 30 });
-  const targetTitle = payload.embeds?.[0]?.data?.title;\n  if (recent.some((message) => message.author.id === client.user.id && message.embeds.some((embed) => embed.title === targetTitle))) {
+  const targetTitle = payload.embeds?.[0]?.data?.title;
+  if (recent.some((message) => message.author.id === client.user.id && message.embeds.some((embed) => embed.title === targetTitle))) {
     console.log("Pinned content already exists:", marker);
     return;
   }
