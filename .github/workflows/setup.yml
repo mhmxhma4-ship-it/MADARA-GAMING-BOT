@@ -2,6 +2,10 @@ name: MADARA GAMING - Create server structure
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'src/setup-once.js'
 
 jobs:
   setup:
