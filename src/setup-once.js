@@ -13,7 +13,7 @@ if (!BOT_TOKEN || !GUILD_ID) {
   process.exit(1);
 }
 
-const client = new Client({ intents: [GatewayIntentBits.Guilds] });
+const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMembers] });
 
 const rolesToCreate = [
   { name: "Owner", color: 0xD71920, hoist: true },
@@ -164,6 +164,22 @@ async function run() {
 
   const staffRoles = [roleMap.Owner, roleMap["Head Admin"], roleMap.Moderator];
   const botMember = await guild.members.fetchMe();
+
+  // Owner is reserved exclusively for the actual Discord server owner.
+  const ownerMember = await guild.members.fetch(guild.ownerId);
+  const allMembers = await guild.members.fetch();
+  for (const member of allMembers.values()) {
+    if (member.id !== guild.ownerId && member.roles.cache.has(roleMap.Owner.id)) {
+      await member.roles.remove(roleMap.Owner, "Owner role is reserved for the server owner only");
+      console.log("Removed Owner role from:", member.user.tag);
+    }
+  }
+  if (!ownerMember.roles.cache.has(roleMap.Owner.id)) {
+    await ownerMember.roles.add(roleMap.Owner, "Assign Owner role only to the server owner");
+    console.log("Assigned Owner role to server owner:", ownerMember.user.tag);
+  } else {
+    console.log("Owner role is correctly assigned to the server owner only.");
+  }
 
   for (const group of structure) {
     let category = guild.channels.cache.find(
