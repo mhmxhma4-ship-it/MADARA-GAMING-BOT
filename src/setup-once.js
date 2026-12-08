@@ -56,7 +56,7 @@ const structure = [
 async function postOnce(channel, marker, payload) {
   if (!channel || !channel.isTextBased()) return;
   const recent = await channel.messages.fetch({ limit: 30 });
-  if (recent.some((message) => message.author.id === client.user.id && message.content.includes(marker))) {
+  const targetTitle = payload.embeds?.[0]?.data?.title;\n  if (recent.some((message) => message.author.id === client.user.id && message.embeds.some((embed) => embed.title === targetTitle))) {
     console.log("Pinned content already exists:", marker);
     return;
   }
@@ -95,7 +95,7 @@ async function publishServerGuides(guild) {
       "**2. Pa spam** — Mos perserit mesazhe dhe mos bej ping pa arsye.",
       "**3. Pa mashtrime** — Ndalohet promovimi i cheat-eve, hack-eve dhe llogarive te vjedhura.",
       "**4. Pa reklama** — Mos posto reklama ose invite pa lejen e stafit.",
-      "**5. Privatësia** — Mos publiko te dhena personale ose biseda private pa leje.",
+      "**5. Privatesia** — Mos publiko te dhena personale ose biseda private pa leje.",
       "**6. Free Fire fair play** — Respekto lojtaret dhe rregullat e turneve.",
       "**7. Ndiq udhezimet e stafit** — Nese ke problem, hap nje ticket te 🎟️・open-a-ticket.",
       "",
