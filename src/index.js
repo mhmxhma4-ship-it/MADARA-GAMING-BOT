@@ -6,6 +6,10 @@ const {
   REST,
   Routes,
   SlashCommandBuilder,
+  ButtonBuilder,
+  ButtonStyle,
+  ActionRowBuilder,
+  EmbedBuilder,
   ChannelType,
   PermissionFlagsBits,
   PermissionsBitField,
@@ -18,7 +22,143 @@ if (!BOT_TOKEN || !CLIENT_ID || !GUILD_ID) {
   process.exit(1);
 }
 
-const client = new Client({ intents: [GatewayIntentBits.Guilds] });
+const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMembers] });
+
+const TICKET_OPEN_ID = "madara_ticket_open";
+const TICKET_CLOSE_ID = "madara_ticket_close";
+const STAFF_ROLE_NAMES = ["Owner", "Head Admin", "Moderator"];
+
+async function ensureTicketPanel(guild) {
+  const panelChannel = guild.channels.cache.find(
+    (channel) => channel.name === "🎟️・open-a-ticket" && channel.isTextBased()
+  );
+  if (!panelChannel) {
+    console.error("Ticket panel channel not found.");
+    return;
+  }
+  const recent = await panelChannel.messages.fetch({ limit: 50 });
+  if (recent.some((message) =>
+    message.author.id === client.user.id &&
+    message.embeds.some((embed) => embed.title === "🎫 MADARA GAMING • SUPPORT TICKETS")
+  )) return;
+
+  const embed = new EmbedBuilder()
+    .setColor(0xD71920)
+    .setTitle("🎫 MADARA GAMING • SUPPORT TICKETS")
+    .setDescription([
+      "Ke nevoje per ndihme nga stafi?",
+      "Shtyp butonin **Hap Ticket** dhe do te krijohet nje kanal privat vetem per ty dhe stafin.",
+      "",
+      "Mos hap disa tickets per te njejtin problem. Kur te mbaroje biseda, shtyp **Mbyll Ticket**."
+    ].join("\\n"))
+    .setFooter({ text: "MADARA GAMING • Support Center" });
+  const row = new ActionRowBuilder().addComponents(
+    new ButtonBuilder().setCustomId(TICKET_OPEN_ID).setLabel("Hap Ticket").setEmoji("🎫").setStyle(ButtonStyle.Danger)
+  );
+  await panelChannel.send({ embeds: [embed], components: [row] });
+  console.log("Ticket panel published.");
+}
+
+async function createTicket(interaction) {
+  const guild = interaction.guild;
+  const member = interaction.member;
+  await guild.channels.fetch();
+
+  const existing = guild.channels.cache.find((channel) =>
+    channel.type === ChannelType.GuildText &&
+    channel.topic?.includes(`MADARA_TICKET_OWNER:${member.id};STATUS:OPEN`)
+  );
+  if (existing) {
+    return interaction.reply({
+      content: `Ke nje ticket te hapur: <#${existing.id}>`,
+      ephemeral: true
+    });
+  }
+
+  const category = guild.channels.cache.find(
+    (channel) => channel.type === ChannelType.GuildCategory && channel.name === "🎫 SUPPORT"
+  );
+  if (!category) {
+    return interaction.reply({ content: "Kategoria SUPPORT nuk u gjet. Kontakto Owner.", ephemeral: true });
+  }
+
+  const staffRoles = guild.roles.cache.filter((role) => STAFF_ROLE_NAMES.includes(role.name));
+  const overwrites = [
+    { id: guild.roles.everyone.id, deny: [PermissionFlagsBits.ViewChannel] },
+    {
+      id: member.id,
+      allow: [
+        PermissionFlagsBits.ViewChannel,
+        PermissionFlagsBits.SendMessages,
+        PermissionFlagsBits.ReadMessageHistory,
+        PermissionFlagsBits.AttachFiles,
+        PermissionFlagsBits.EmbedLinks
+      ]
+    },
+    {
+      id: client.user.id,
+      allow: [
+        PermissionFlagsBits.ViewChannel,
+        PermissionFlagsBits.SendMessages,
+        PermissionFlagsBits.ReadMessageHistory,
+        PermissionFlagsBits.ManageChannels
+      ]
+    },
+    ...staffRoles.map((role) => ({
+      id: role.id,
+      allow: [
+        PermissionFlagsBits.ViewChannel,
+        PermissionFlagsBits.SendMessages,
+        PermissionFlagsBits.ReadMessageHistory,
+        PermissionFlagsBits.AttachFiles,
+        PermissionFlagsBits.EmbedLinks
+      ]
+    }))
+  ];
+
+  const safeName = member.user.username.toLowerCase().replace(/[^a-z0-9-]/g, "-").replace(/-+/g, "-").slice(0, 18) || "member";
+  const channel = await guild.channels.create({
+    name: `ticket-${safeName}`,
+    type: ChannelType.GuildText,
+    parent: category.id,
+    topic: `MADARA_TICKET_OWNER:${member.id};STATUS:OPEN`,
+    permissionOverwrites: overwrites,
+    reason: `Support ticket opened by ${member.user.tag}`
+  });
+
+  const embed = new EmbedBuilder()
+    .setColor(0xD71920)
+    .setTitle("🎫 Ticket i ri")
+    .setDescription(`Pershendetje <@${member.id}>! Shpjego ketu problemin tend. Stafi do te te pergjigjet sa me shpejt.\\n\\nKur te perfundoje biseda, shtyp **Mbyll Ticket**.`)
+    .setFooter({ text: "MADARA GAMING • Private Support" });
+  const row = new ActionRowBuilder().addComponents(
+    new ButtonBuilder().setCustomId(TICKET_CLOSE_ID).setLabel("Mbyll Ticket").setEmoji("🔒").setStyle(ButtonStyle.Secondary)
+  );
+  await channel.send({ content: `<@${member.id}> <@&${staffRoles.find((r) => r.name === "Moderator")?.id || staffRoles.first()?.id}>`, embeds: [embed], components: [row] });
+  return interaction.reply({ content: `✅ Ticket u krijua: <#${channel.id}>`, ephemeral: true });
+}
+
+async function closeTicket(interaction) {
+  const channel = interaction.channel;
+  const ownerMatch = channel?.topic?.match(/MADARA_TICKET_OWNER:(\\d+);STATUS:OPEN/);
+  if (!ownerMatch) {
+    return interaction.reply({ content: "Ky kanal nuk eshte ticket aktiv.", ephemeral: true });
+  }
+  const isOwner = interaction.user.id === ownerMatch[1];
+  const isStaff = interaction.member.roles?.cache?.some((role) => STAFF_ROLE_NAMES.includes(role.name));
+  if (!isOwner && !isStaff) {
+    return interaction.reply({ content: "Vetem personi qe hapi ticket-in ose stafi mund ta mbylle.", ephemeral: true });
+  }
+
+  await interaction.deferReply();
+  await channel.setTopic(`MADARA_TICKET_OWNER:${ownerMatch[1]};STATUS:CLOSED`);
+  await channel.setName(channel.name.startsWith("closed-") ? channel.name : `closed-${channel.name}`.slice(0, 100));
+  await channel.permissionOverwrites.edit(ownerMatch[1], {
+    SendMessages: false,
+    AddReactions: false
+  }).catch(() => {});
+  await interaction.editReply("🔒 Ticket u mbyll. Stafi mund ta ruaje historikun ose ta fshije kanalin me vone.");
+}
 
 const commands = [
   new SlashCommandBuilder()
@@ -229,6 +369,9 @@ async function setupGuild(guild) {
 client.once("ready", async () => {
   console.log("Logged in as", client.user.tag);
   try {
+    const guild = await client.guilds.fetch(GUILD_ID);
+    await guild.channels.fetch();
+    await ensureTicketPanel(guild);
     const rest = new REST({ version: "10" }).setToken(BOT_TOKEN);
     await rest.put(Routes.applicationGuildCommands(CLIENT_ID, GUILD_ID), { body: commands });
     console.log("Slash commands registered for guild", GUILD_ID);
@@ -237,7 +380,48 @@ client.once("ready", async () => {
   }
 });
 
+client.on("guildMemberAdd", async (member) => {
+  try {
+    const welcomeChannel = member.guild.channels.cache.find(
+      (channel) => channel.name === "👋・welcome" && channel.isTextBased()
+    );
+    if (!welcomeChannel) return;
+    const embed = new EmbedBuilder()
+      .setColor(0xD71920)
+      .setTitle("🔥 Mire se erdhe ne MADARA GAMING!")
+      .setDescription([
+        `Pershendetje ${member}, mire se erdhe ne komunitetin tone Free Fire!`,
+        "",
+        "📜 Lexo rregullat te kanali server-rules.",
+        "💬 Prezantohu te general-chat dhe gjej skuader te find-a-team.",
+        "🎫 Nese ke nevoje per ndihme, hap nje ticket te open-a-ticket.",
+        "",
+        `Tani jemi ${member.guild.memberCount} anetare. GLHF! 🏆`
+      ].join("\\n"))
+      .setThumbnail(member.user.displayAvatarURL())
+      .setFooter({ text: "MADARA GAMING • Play together. Win together." });
+    await welcomeChannel.send({ embeds: [embed] });
+  } catch (error) {
+    console.error("Auto welcome failed:", error);
+  }
+});
+
 client.on("interactionCreate", async (interaction) => {
+  if (interaction.isButton()) {
+    try {
+      if (interaction.customId === TICKET_OPEN_ID) return await createTicket(interaction);
+      if (interaction.customId === TICKET_CLOSE_ID) return await closeTicket(interaction);
+    } catch (error) {
+      console.error("Ticket action failed:", error);
+      const message = { content: "❌ Nuk u krye veprimi. Provo perseri ose kontakto stafin.", ephemeral: true };
+      if (interaction.deferred || interaction.replied) {
+        await interaction.followUp(message).catch(() => {});
+      } else {
+        await interaction.reply(message).catch(() => {});
+      }
+    }
+    return;
+  }
   if (!interaction.isChatInputCommand()) return;
 
   if (interaction.commandName === "ping") {
