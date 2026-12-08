@@ -28,7 +28,7 @@ const rolesToCreate = [
 const structure = [
   { name: "📌 START HERE", channels: [
     ["👋・welcome", "text", true], ["📜・server-rules", "text", true],
-    ["📢・announcements", "text", true], ["🎭・choose-your-role", "text", false],
+    ["📢・announcements", "text", true],
   ]},
   { name: "💬 COMMUNITY", channels: [
     ["💭・general-chat", "text"], ["😂・memes", "text"],
@@ -78,9 +78,8 @@ async function publishServerGuides(guild) {
       "",
       "**Fillo ketu:**",
       "1. Lexo 📜・server-rules.",
-      "2. Zgjidh rolin tend te 🎭・choose-your-role.",
-      "3. Prezantohu ne 💭・general-chat.",
-      "4. Per skuader, shkruaj te 🤝・find-a-team.",
+      "2. Prezantohu ne 💭・general-chat.",
+      "3. Per skuader, shkruaj te 🤝・find-a-team.",
       "",
       "Respekto lojtaret dhe luaj fair. GLHF! 🏆",
       "",
@@ -115,34 +114,24 @@ async function publishServerGuides(guild) {
     ].join("\n"))
     .setFooter({ text: "MADARA GAMING • Play together. Win together." });
 
-  const roles = new EmbedBuilder()
-    .setColor(0x9B59B6)
-    .setTitle("🎭 Zgjidh rolin tend")
-    .setDescription([
-      "Per momentin, kerko rolin qe deshiron nga nje moderator:",
-      "",
-      "👑 **Owner** — Pronari i serverit",
-      "🛡️ **Head Admin / Moderator** — Stafi i serverit",
-      "⭐ **VIP** — Anetar VIP",
-      "🏆 **Pro Player** — Lojtar kompetitiv",
-      "🎮 **Gamer** — Lojtar i komunitetit",
-      "👤 **Member** — Anetar i komunitetit",
-      "",
-      "Mos kerko role stafi nese nuk je pjese e stafit.",
-      "",
-    ].join("\n"))
-    .setFooter({ text: "MADARA GAMING • Role guide" });
+
 
   await postOnce(byName("👋・welcome"), "MADARA_WELCOME_V1", { embeds: [welcome] });
   await postOnce(byName("📜・server-rules"), "MADARA_RULES_V1", { embeds: [rules] });
   await postOnce(byName("📢・announcements"), "MADARA_ANNOUNCEMENT_V1", { embeds: [announcements] });
-  await postOnce(byName("🎭・choose-your-role"), "MADARA_ROLES_V1", { embeds: [roles] });
 }
 
 async function run() {
   const guild = await client.guilds.fetch(GUILD_ID);
   await guild.roles.fetch();
   await guild.channels.fetch();
+
+  // Remove the public role-selection channel; roles are assigned manually by the server owner.
+  const oldRoleChannel = guild.channels.cache.find((channel) => channel.name === "🎭・choose-your-role");
+  if (oldRoleChannel) {
+    await oldRoleChannel.delete("Role assignment is reserved for the server owner");
+    console.log("Removed public role-selection channel.");
+  }
 
   const roleMap = {};
   for (const def of rolesToCreate) {
