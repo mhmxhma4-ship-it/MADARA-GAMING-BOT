@@ -1,21 +1,24 @@
 # MADARA GAMING BOT
 
-This repository contains:
-- A Discord bot with `/ping` and admin-only `/setup` commands.
-- A one-time GitHub Actions workflow to create the MADARA GAMING server structure without paying for a bot host.
+Discord bot for the MADARA GAMING Free Fire community.
 
-## One-time setup (recommended)
+## Features
+- Automatic welcome message when a new member joins.
+- Private support tickets opened with a button in #🎟️・open-a-ticket.
+- Ticket owner and Owner / Head Admin / Moderator can close tickets.
+- Existing /ping and admin-only /setup commands.
 
-Add these repository Actions secrets in GitHub:
-- `BOT_TOKEN`: your Discord bot token
-- `GUILD_ID`: your MADARA GAMING server ID
+## Required environment variables
+- `BOT_TOKEN`: Discord bot token.
+- `CLIENT_ID`: Discord application ID.
+- `GUILD_ID`: MADARA GAMING server ID.
 
-Then open **Actions** → **MADARA GAMING - Create server structure** → **Run workflow**.
+Never put the bot token in source code or share it in chat.
 
-The workflow creates the roles, categories, and channels. It does not need the bot to stay online after it finishes.
+## Run continuously
+The bot must run as a persistent Node.js process for Auto Welcome, ticket buttons, and slash commands to work. GitHub Actions is used for setup/validation only; it does not keep a Discord Gateway bot online 24/7.
 
-The bot must have **Manage Channels** and **Manage Roles** permissions. Keep its role above the roles it creates. Never put the token in source code or commit it.
+Set the three environment variables above on a Node.js host, install dependencies with `npm install`, then start with `npm start`. Keep the bot role above the roles it manages and grant it View Channels, Send Messages, Embed Links, Read Message History, Manage Channels, and Manage Roles as needed.
 
-## Persistent bot
-
-For the optional always-on slash-command bot, also set `CLIENT_ID` and run `npm start` on a host that supports a continuously running Node.js process.
+## One-time server setup
+The GitHub Actions workflow **MADARA GAMING - Create server structure** uses the repository secrets `BOT_TOKEN` and `GUILD_ID` to create the server structure. It is not the always-on bot host.
