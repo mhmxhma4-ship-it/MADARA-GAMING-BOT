@@ -221,6 +221,20 @@ async function run() {
     }
   }
 
+  const botTextPermissions = {
+    ViewChannel: true,
+    SendMessages: true,
+    EmbedLinks: true,
+    ReadMessageHistory: true,
+    ManageMessages: true,
+  };
+  for (const channel of guild.channels.cache.values()) {
+    if (channel.type === ChannelType.GuildText) {
+      await channel.permissionOverwrites.edit(botMember.id, botTextPermissions)
+        .catch((error) => console.log("Could not set bot permissions for", channel.name, error.message));
+    }
+  }
+
   await publishServerGuides(guild);
   console.log("MADARA GAMING setup, roles, channels, welcome and rules are ready.");
 }
