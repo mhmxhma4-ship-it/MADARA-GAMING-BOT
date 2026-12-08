@@ -83,7 +83,6 @@ async function publishServerGuides(guild) {
       "",
       "Respekto lojtaret dhe luaj fair. GLHF! 🏆",
       "",
-      "​[MADARA_WELCOME_V1]",
     ].join("\n"))
     .setFooter({ text: "MADARA GAMING • Free Fire Community" });
 
@@ -101,7 +100,6 @@ async function publishServerGuides(guild) {
       "",
       "Shkeljet mund te sjellin paralajmerim, mute ose perjashtim.",
       "",
-      "​[MADARA_RULES_V1]",
     ].join("\n"))
     .setFooter({ text: "Duke qendruar ne server, pranon keto rregulla." });
 
@@ -113,7 +111,6 @@ async function publishServerGuides(guild) {
       "Se shpejti do te publikojme njoftime per scrims, rank push dhe turne.",
       "Kontrolloni kete kanal per lajmet zyrtare.",
       "",
-      "​[MADARA_ANNOUNCEMENT_V1]",
     ].join("\n"))
     .setFooter({ text: "MADARA GAMING • Play together. Win together." });
 
@@ -132,7 +129,6 @@ async function publishServerGuides(guild) {
       "",
       "Mos kerko role stafi nese nuk je pjese e stafit.",
       "",
-      "​[MADARA_ROLES_V1]",
     ].join("\n"))
     .setFooter({ text: "MADARA GAMING • Role guide" });
 
