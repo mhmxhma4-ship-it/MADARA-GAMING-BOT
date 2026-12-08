@@ -4,6 +4,7 @@ const {
   ChannelType,
   PermissionFlagsBits,
   PermissionsBitField,
+  EmbedBuilder,
 } = require("discord.js");
 
 const { BOT_TOKEN, GUILD_ID } = process.env;
@@ -51,6 +52,95 @@ const structure = [
     ["📋・mod-logs", "text"], ["🔊・staff-voice", "voice"],
   ]},
 ];
+
+async function postOnce(channel, marker, payload) {
+  if (!channel || !channel.isTextBased()) return;
+  const recent = await channel.messages.fetch({ limit: 30 });
+  if (recent.some((message) => message.author.id === client.user.id && message.content.includes(marker))) {
+    console.log("Pinned content already exists:", marker);
+    return;
+  }
+  const message = await channel.send(payload);
+  await message.pin().catch((error) => console.log("Could not pin message:", error.message));
+  console.log("Posted server guide:", marker);
+}
+
+async function publishServerGuides(guild) {
+  await guild.channels.fetch();
+  const byName = (name) => guild.channels.cache.find((channel) => channel.name === name);
+
+  const welcome = new EmbedBuilder()
+    .setColor(0xD71920)
+    .setTitle("🔥 Mire se erdhe ne MADARA GAMING!")
+    .setDescription([
+      "Komuniteti yne eshte per lojtaret e Free Fire qe duan te luajne, te gjejne skuader dhe te marrin pjese ne evente.",
+      "",
+      "**Fillo ketu:**",
+      "1. Lexo 📜・server-rules.",
+      "2. Zgjidh rolin tend te 🎭・choose-your-role.",
+      "3. Prezantohu ne 💭・general-chat.",
+      "4. Per skuader, shkruaj te 🤝・find-a-team.",
+      "",
+      "Respekto lojtaret dhe luaj fair. GLHF! 🏆",
+      "",
+      "​[MADARA_WELCOME_V1]",
+    ].join("\n"))
+    .setFooter({ text: "MADARA GAMING • Free Fire Community" });
+
+  const rules = new EmbedBuilder()
+    .setColor(0xE67E22)
+    .setTitle("📜 Rregullat e MADARA GAMING")
+    .setDescription([
+      "**1. Respekti** — Mos ofendo, kerceno ose ngacmo anetaret.",
+      "**2. Pa spam** — Mos perserit mesazhe dhe mos bej ping pa arsye.",
+      "**3. Pa mashtrime** — Ndalohet promovimi i cheat-eve, hack-eve dhe llogarive te vjedhura.",
+      "**4. Pa reklama** — Mos posto reklama ose invite pa lejen e stafit.",
+      "**5. Privatësia** — Mos publiko te dhena personale ose biseda private pa leje.",
+      "**6. Free Fire fair play** — Respekto lojtaret dhe rregullat e turneve.",
+      "**7. Ndiq udhezimet e stafit** — Nese ke problem, hap nje ticket te 🎟️・open-a-ticket.",
+      "",
+      "Shkeljet mund te sjellin paralajmerim, mute ose perjashtim.",
+      "",
+      "​[MADARA_RULES_V1]",
+    ].join("\n"))
+    .setFooter({ text: "Duke qendruar ne server, pranon keto rregulla." });
+
+  const announcements = new EmbedBuilder()
+    .setColor(0xD71920)
+    .setTitle("📢 MADARA GAMING eshte hapur!")
+    .setDescription([
+      "Mire se erdhet ne komunitetin tone Free Fire!",
+      "Se shpejti do te publikojme njoftime per scrims, rank push dhe turne.",
+      "Kontrolloni kete kanal per lajmet zyrtare.",
+      "",
+      "​[MADARA_ANNOUNCEMENT_V1]",
+    ].join("\n"))
+    .setFooter({ text: "MADARA GAMING • Play together. Win together." });
+
+  const roles = new EmbedBuilder()
+    .setColor(0x9B59B6)
+    .setTitle("🎭 Zgjidh rolin tend")
+    .setDescription([
+      "Per momentin, kerko rolin qe deshiron nga nje moderator:",
+      "",
+      "👑 **Owner** — Pronari i serverit",
+      "🛡️ **Head Admin / Moderator** — Stafi i serverit",
+      "⭐ **VIP** — Anetar VIP",
+      "🏆 **Pro Player** — Lojtar kompetitiv",
+      "🎮 **Gamer** — Lojtar i komunitetit",
+      "👤 **Member** — Anetar i komunitetit",
+      "",
+      "Mos kerko role stafi nese nuk je pjese e stafit.",
+      "",
+      "​[MADARA_ROLES_V1]",
+    ].join("\n"))
+    .setFooter({ text: "MADARA GAMING • Role guide" });
+
+  await postOnce(byName("👋・welcome"), "MADARA_WELCOME_V1", { embeds: [welcome] });
+  await postOnce(byName("📜・server-rules"), "MADARA_RULES_V1", { embeds: [rules] });
+  await postOnce(byName("📢・announcements"), "MADARA_ANNOUNCEMENT_V1", { embeds: [announcements] });
+  await postOnce(byName("🎭・choose-your-role"), "MADARA_ROLES_V1", { embeds: [roles] });
+}
 
 async function run() {
   const guild = await client.guilds.fetch(GUILD_ID);
@@ -134,7 +224,8 @@ async function run() {
     }
   }
 
-  console.log("MADARA GAMING setup completed.");
+  await publishServerGuides(guild);
+  console.log("MADARA GAMING setup and welcome/rules publishing completed.");
 }
 
 client.once("ready", async () => {
