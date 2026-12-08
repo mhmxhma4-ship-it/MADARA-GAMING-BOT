@@ -16,15 +16,8 @@ const client = new Client({ intents: [GatewayIntentBits.Guilds] });
 
 const rolesToCreate = [
   { name: "Owner", color: 0xD71920, hoist: true },
-  { name: "Head Admin", color: 0xE67E22, hoist: true, permissions: [
-    PermissionFlagsBits.ManageChannels, PermissionFlagsBits.ManageRoles,
-    PermissionFlagsBits.KickMembers, PermissionFlagsBits.ModerateMembers,
-    PermissionFlagsBits.ManageMessages, PermissionFlagsBits.ViewAuditLog,
-  ]},
-  { name: "Moderator", color: 0x3498DB, hoist: true, permissions: [
-    PermissionFlagsBits.KickMembers, PermissionFlagsBits.ModerateMembers,
-    PermissionFlagsBits.ManageMessages, PermissionFlagsBits.ViewAuditLog,
-  ]},
+  { name: "Head Admin", color: 0xE67E22, hoist: true },
+  { name: "Moderator", color: 0x3498DB, hoist: true },
   { name: "VIP", color: 0xF1C40F, hoist: true },
   { name: "Pro Player", color: 0x9B59B6, hoist: true },
   { name: "Gamer", color: 0x2ECC71 },
@@ -72,7 +65,7 @@ async function run() {
         name: def.name,
         color: def.color,
         hoist: !!def.hoist,
-        permissions: new PermissionsBitField(def.permissions || []),
+        permissions: new PermissionsBitField([]),
         reason: "MADARA GAMING server setup",
       });
       console.log("Created role:", def.name);
