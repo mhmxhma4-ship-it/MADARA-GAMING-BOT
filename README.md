@@ -1,29 +1,21 @@
 # MADARA GAMING BOT
 
-Discord bot for creating the MADARA GAMING Free Fire server structure.
+This repository contains:
+- A Discord bot with `/ping` and admin-only `/setup` commands.
+- A one-time GitHub Actions workflow to create the MADARA GAMING server structure without paying for a bot host.
 
-## Required environment variables
+## One-time setup (recommended)
 
-Set these as private environment variables on your bot host:
+Add these repository Actions secrets in GitHub:
+- `BOT_TOKEN`: your Discord bot token
+- `GUILD_ID`: your MADARA GAMING server ID
 
-- `BOT_TOKEN` — Discord bot token (never commit it)
-- `CLIENT_ID` — Discord Application ID
-- `GUILD_ID` — MADARA GAMING server ID
+Then open **Actions** → **MADARA GAMING - Create server structure** → **Run workflow**.
 
-## Run
+The workflow creates the roles, categories, and channels. It does not need the bot to stay online after it finishes.
 
-```bash
-npm install
-npm start
-```
+The bot must have **Manage Channels** and **Manage Roles** permissions. Keep its role above the roles it creates. Never put the token in source code or commit it.
 
-When the bot is online, run `/setup` in MADARA GAMING as a server administrator.
-The command creates roles, categories, and channels. It is designed to be safe to run again:
-existing matching roles/categories/channels are reused.
+## Persistent bot
 
-## Important
-
-- Do not put the bot token in source code, GitHub files, screenshots, or chat.
-- The bot needs Manage Channels and Manage Roles. Its highest role must be above the roles it creates.
-- The `/setup` command requires server Administrator permission.
-- This is a persistent Discord Gateway bot. GitHub stores the code but does not keep the bot running. Use a host that supports a continuously running Node.js process.
+For the optional always-on slash-command bot, also set `CLIENT_ID` and run `npm start` on a host that supports a continuously running Node.js process.
