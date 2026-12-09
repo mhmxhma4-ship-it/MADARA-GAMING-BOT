@@ -35,22 +35,68 @@ const STAFF_ROLE_NAMES = ["Owner", "Head Admin", "Moderator"];
 
 async function ensureAIChannel(guild) {
   await guild.channels.fetch();
+
+  const community = guild.channels.cache.find(
+    (item) =>
+      item.type === ChannelType.GuildCategory &&
+      item.name.toUpperCase().includes("COMMUNITY")
+  );
+
+  const publicAIOverwrites = [
+    {
+      id: guild.roles.everyone.id,
+      allow: [
+        PermissionFlagsBits.ViewChannel,
+        PermissionFlagsBits.SendMessages,
+        PermissionFlagsBits.ReadMessageHistory
+      ]
+    },
+    {
+      id: client.user.id,
+      allow: [
+        PermissionFlagsBits.ViewChannel,
+        PermissionFlagsBits.SendMessages,
+        PermissionFlagsBits.ReadMessageHistory,
+        PermissionFlagsBits.ManageChannels
+      ]
+    }
+  ];
+
   let channel = guild.channels.cache.find(
     (item) => item.name === AI_CHANNEL_NAME && item.type === ChannelType.GuildText
   );
-  if (channel) return channel;
 
-  const community = guild.channels.cache.find(
-    (item) => item.type === ChannelType.GuildCategory && item.name === "💬 COMMUNITY"
-  );
-  channel = await guild.channels.create({
-    name: AI_CHANNEL_NAME,
-    type: ChannelType.GuildText,
-    ...(community ? { parent: community.id } : {}),
-    topic: "Bisedo me MADARA AI. Mos dergo te dhena private ose sekrete.",
-    reason: "Create MADARA AI chat channel"
-  });
-  console.log("MADARA AI channel created:", channel.name);
+  if (!channel) {
+    channel = await guild.channels.create({
+      name: AI_CHANNEL_NAME,
+      type: ChannelType.GuildText,
+      ...(community ? { parent: community.id } : {}),
+      topic: "Bisedo me MADARA AI. Mos dergo te dhena private ose sekrete.",
+      permissionOverwrites: publicAIOverwrites,
+      reason: "Create public MADARA AI chat channel"
+    });
+    console.log("MADARA AI channel created:", channel.name, channel.id);
+  } else {
+    if (community && channel.parentId !== community.id) {
+      await channel.setParent(community.id, {
+        lockPermissions: false,
+        reason: "Move MADARA AI into COMMUNITY"
+      });
+    }
+    await channel.permissionOverwrites.set(
+      publicAIOverwrites,
+      "Make MADARA AI visible to all server members"
+    );
+    console.log(
+      "MADARA AI channel verified:",
+      channel.name,
+      channel.id,
+      "parent:",
+      channel.parentId || "none",
+      "public permissions reset"
+    );
+  }
+
   return channel;
 }
 
