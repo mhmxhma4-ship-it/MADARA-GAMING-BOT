@@ -240,6 +240,12 @@ const commands = [
   new SlashCommandBuilder()
     .setName("ping")
     .setDescription("Checks whether MADARA GAMING BOT is online."),
+  new SlashCommandBuilder()
+    .setName("ai")
+    .setDescription("Pyet MADARA AI")
+    .addStringOption((option) =>
+      option.setName("pyetje").setDescription("Shkruaj pyetjen tende").setRequired(true).setMaxLength(3000)
+    ),
 ].map((command) => command.toJSON());
 
 const roleDefinitions = [
@@ -582,6 +588,44 @@ client.on("interactionCreate", async (interaction) => {
 
   if (interaction.commandName === "ping") {
     return interaction.reply({ content: "🏆 MADARA GAMING BOT eshte online!", ephemeral: true });
+  }
+
+  if (interaction.commandName === "ai") {
+    const prompt = interaction.options.getString("pyetje", true).trim();
+    if (!GROQ_API_KEY) {
+      return interaction.reply({ content: "MADARA AI nuk eshte konfiguruar. Mungon GROQ_API_KEY ne FadeHost.", ephemeral: true });
+    }
+    await interaction.deferReply();
+    try {
+      const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+        method: "POST",
+        headers: {
+          "Authorization": `Bearer ${GROQ_API_KEY}`,
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          model: AI_MODEL,
+          messages: [
+            { role: "system", content: "You are MADARA AI, a helpful and friendly Discord assistant. Reply in the language used by the member. Be clear, respectful, and concise. Never request passwords, API keys, or other secrets." },
+            { role: "user", content: prompt }
+          ],
+          temperature: 0.7,
+          max_tokens: 700
+        })
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        console.error("MADARA AI slash API error:", response.status, data?.error?.message || "Unknown error");
+        return interaction.editReply(response.status === 429
+          ? "MADARA AI ka arritur kufirin falas. Provo perseri me vone."
+          : "MADARA AI nuk mundi te pergjigjet. Kontrollo GROQ_API_KEY dhe modelin ne FadeHost.");
+      }
+      const answer = data.choices?.[0]?.message?.content?.trim();
+      return interaction.editReply(answer || "Nuk mora pergjigje nga modeli.");
+    } catch (error) {
+      console.error("MADARA AI slash request failed:", error);
+      return interaction.editReply("Lidhja me MADARA AI deshtoi. Provo perseri me vone.");
+    }
   }
 
   if (interaction.commandName === "setup") {
