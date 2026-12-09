@@ -482,8 +482,19 @@ client.on("guildMemberAdd", async (member) => {
 
 
 client.on("messageCreate", async (message) => {
-  if (message.author.bot || message.guildId !== GUILD_ID) return;
+  if (message.author.bot) return;
+
+  console.log("Discord message received:", {
+    guildId: message.guildId,
+    channelName: message.channel?.name,
+    channelId: message.channelId,
+    contentLength: message.content?.length || 0
+  });
+
+  if (message.guildId !== GUILD_ID) return;
   if (message.channel?.name !== AI_CHANNEL_NAME) return;
+
+  console.log("MADARA AI message detected. GROQ_API_KEY configured:", Boolean(GROQ_API_KEY));
 
   if (!GROQ_API_KEY) {
     return message.reply("🤖 MADARA AI nuk eshte konfiguruar ende. Stafi duhet te shtoje API key ne host.");
