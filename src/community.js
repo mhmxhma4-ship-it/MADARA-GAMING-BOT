@@ -17,16 +17,64 @@ const commands = [
  new SlashCommandBuilder().setName("timeout").setDescription("Vendos timeout.").addUserOption(o=>o.setName("anetari").setDescription("Anetari").setRequired(true)).addIntegerOption(o=>o.setName("minuta").setDescription("Minuta").setRequired(true).setMinValue(1).setMaxValue(40320)).addStringOption(o=>o.setName("arsyeja").setDescription("Arsyeja").setRequired(false).setMaxLength(500)).setDefaultMemberPermissions(PermissionFlagsBits.ModerateMembers),
  new SlashCommandBuilder().setName("kick").setDescription("Largo anetar.").addUserOption(o=>o.setName("anetari").setDescription("Anetari").setRequired(true)).addStringOption(o=>o.setName("arsyeja").setDescription("Arsyeja").setRequired(false).setMaxLength(500)).setDefaultMemberPermissions(PermissionFlagsBits.KickMembers),
  new SlashCommandBuilder().setName("rank").setDescription("Shfaq nivelin dhe XP."),
- new SlashCommandBuilder().setName("leaderboard").setDescription("Top 10 anetaret me XP.")
+ new SlashCommandBuilder().setName("leaderboard").setDescription("Top 10 anetaret me XP."),
+ new SlashCommandBuilder().setName("ownerpanel").setDescription("Hap panelin privat te pronarit te serverit.")
 ].map(c=>c.toJSON());
 function staff(m){return !!(m?.permissions?.has(PermissionFlagsBits.Administrator)||m?.roles?.cache?.some(r=>STAFF.includes(r.name)));}
+
+function isOwner(i){
+ const configured=(process.env.OWNER_ID||"").trim();
+ return Boolean(i.guild && (i.user.id===i.guild.ownerId || (configured && i.user.id===configured)));
+}
+function ownerRows(){
+ return [new ActionRowBuilder().addComponents(
+  new ButtonBuilder().setCustomId("madara_owner_overview").setLabel("Kryesore").setEmoji("🏠").setStyle(ButtonStyle.Danger),
+  new ButtonBuilder().setCustomId("madara_owner_members").setLabel("Anetaret").setEmoji("👥").setStyle(ButtonStyle.Secondary),
+  new ButtonBuilder().setCustomId("madara_owner_security").setLabel("Siguria").setEmoji("🛡️").setStyle(ButtonStyle.Secondary),
+  new ButtonBuilder().setCustomId("madara_owner_bot").setLabel("Bot Control").setEmoji("🤖").setStyle(ButtonStyle.Secondary),
+  new ButtonBuilder().setCustomId("madara_owner_logs").setLabel("Audit Logs").setEmoji("📋").setStyle(ButtonStyle.Secondary)
+ )];
+}
+async function ownerPanelPayload(guild,page="overview"){
+ const base=new EmbedBuilder().setColor(RED).setTitle("👑 MADARA OWNER PANEL").setFooter({text:"MADARA GAMING • Panel privat"}).setTimestamp();
+ if(page==="overview"){
+  base.setDescription("Kontrolli kryesor i serverit. Zgjidh nje seksion nga butonat me poshte.")
+   .addFields({name:"👥 Anetare",value:String(guild.memberCount),inline:true},{name:"💬 Kanale",value:String(guild.channels.cache.size),inline:true},{name:"🎭 Role",value:String(guild.roles.cache.size),inline:true},{name:"👑 Pronari",value:"<@"+guild.ownerId+">",inline:true},{name:"🤖 Bot",value:"Aktiv",inline:true},{name:"🆔 Server ID",value:guild.id,inline:true});
+ } else if(page==="members"){
+  const roles=["Owner","Head Admin","Moderator","VIP","Pro Player","Gamer","Member"];
+  base.setTitle("👥 MENAXHIMI I ANETAREVE").setDescription(roles.map(n=>{const r=guild.roles.cache.find(x=>x.name===n);return "**"+n+"**: "+(r?r.members.size:0)+" anetare";}).join("\n")).addFields({name:"Totali",value:String(guild.memberCount),inline:true},{name:"Owner i serverit",value:"<@"+guild.ownerId+">",inline:true});
+ } else if(page==="security"){
+  const perms=guild.members.me?.permissions;
+  const checks=[["Manage Roles",PermissionFlagsBits.ManageRoles],["Manage Channels",PermissionFlagsBits.ManageChannels],["Kick Members",PermissionFlagsBits.KickMembers],["Ban Members",PermissionFlagsBits.BanMembers],["View Audit Log",PermissionFlagsBits.ViewAuditLog]];
+  base.setTitle("🛡️ SIGURIA E SERVERIT").setDescription(checks.map(([n,p])=>(perms?.has(p)?"✅ ":"❌ ")+n).join("\n")).addFields({name:"Owner i autorizuar",value:"<@"+guild.ownerId+">",inline:true},{name:"ID shtese OWNER_ID",value:process.env.OWNER_ID?"E konfiguruar":"Nuk eshte vendosur",inline:true});
+ } else if(page==="bot"){
+  base.setTitle("🤖 KONTROLLI I BOTIT").setDescription(["**Status:** Procesi eshte aktiv nese po sheh kete panel.","**MADARA AI:** "+(process.env.GROQ_API_KEY?"API key eshte vendosur":"Mungon GROQ_API_KEY"),"**Server i lidhur:** "+guild.name,"**Komandat:** /ping, /ai, /setup, /ownerpanel dhe komandat e komunitetit.","","Ky seksion eshte informues; nuk ndryshon konfigurimet ose celesat sekrete."].join("\n"));
+ } else if(page==="logs"){
+  base.setTitle("📋 AUDIT LOGS");
+  try{const logs=await guild.fetchAuditLogs({limit:8});const lines=[...logs.entries.values()].slice(0,8).map(e=>"• **"+e.action+"** — "+(e.executor?e.executor.tag:"I panjohur")+" <t:"+Math.floor(e.createdTimestamp/1000)+":R>");base.setDescription(lines.join("\n")||"Nuk ka veprime te fundit.");}
+  catch(e){base.setDescription("Nuk mund te lexoj Audit Logs. Jepi botit lejen **View Audit Log**.");}
+ }
+ return {embeds:[base],components:ownerRows(),ephemeral:true};
+}
+
 function level(n){return Math.floor(Math.sqrt((n||0)/100));}
 async function log(g,t,d){const c=g.channels.cache.find(x=>x.name==="📋・mod-logs"&&x.isTextBased());if(c)await c.send({embeds:[new EmbedBuilder().setColor(RED).setTitle(t).setDescription(String(d).slice(0,3500)).setTimestamp()]}).catch(()=>{});}
 async function publishRules(ch){if(!ch?.isTextBased())return;const m=await ch.messages.fetch({limit:30}).catch(()=>null);if(m?.some(x=>x.author.id===ch.client.user.id&&x.embeds.some(e=>e.title==="📜 RREGULLAT E MADARA GAMING")))return;await ch.send({embeds:[new EmbedBuilder().setColor(RED).setTitle("📜 RREGULLAT E MADARA GAMING").setDescription(["**1. Respekto te gjithe** — pa fyerje apo ngacmime.","**2. Pa spam** — mos perserit mesazhe ose ping.","**3. Pa mashtrime** — ndalohet promovimi i cheat-eve.","**4. Pa reklama pa leje** — mos posto linke promocionale.","**5. Perdore kanalin e duhur**.","**6. Ruaj privatesine** — mos publiko te dhena personale.","**7. Ndiq udhezimet e stafit** — ankesat me ticket.","**8. Fair play** — respekto lojtaret e tjere."].join("\n")).setFooter({text:"MADARA GAMING • Shkeljet mund te sjellin masa moderimi."})]});}
 async function publishRolePanel(ch){if(!ch?.isTextBased())return;const m=await ch.messages.fetch({limit:30}).catch(()=>null);if(m?.some(x=>x.author.id===ch.client.user.id&&x.embeds.some(e=>e.title==="🎭 ZGJIDH ROLIN TEND")))return;const row=new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId("madara_role_VIP").setLabel("VIP").setEmoji("⭐").setStyle(ButtonStyle.Secondary),new ButtonBuilder().setCustomId("madara_role_Pro Player").setLabel("Pro Player").setEmoji("🏆").setStyle(ButtonStyle.Primary),new ButtonBuilder().setCustomId("madara_role_Gamer").setLabel("Gamer").setEmoji("🎮").setStyle(ButtonStyle.Success));await ch.send({embeds:[new EmbedBuilder().setColor(RED).setTitle("🎭 ZGJIDH ROLIN TEND").setDescription("Shtyp butonin per te marre ose hequr rolin.")],components:[row]});}
 async function onInteraction(i){
+ if(i.isButton()&&i.customId.startsWith("madara_owner_")){
+  if(!isOwner(i))return i.reply({content:"⛔ Vetem Owner-i i autorizuar mund ta perdore kete panel.",ephemeral:true});
+  const page=i.customId.slice("madara_owner_".length);
+  const payload=await ownerPanelPayload(i.guild,page);
+  return i.update({embeds:payload.embeds,components:payload.components});
+ }
  if(i.isButton()&&i.customId.startsWith("madara_role_")){const n=i.customId.slice(12);if(!SELF_ROLES.includes(n))return;const r=i.guild.roles.cache.find(x=>x.name===n);if(!r)return i.reply({content:"Roli mungon. Kerko nga stafi te beje /setup.",ephemeral:true});if(i.member.roles.cache.has(r.id)){await i.member.roles.remove(r);return i.reply({content:"Roli "+n+" u hoq.",ephemeral:true});}await i.member.roles.add(r);return i.reply({content:"Tani ke rolin "+n+".",ephemeral:true});}
  if(!i.isChatInputCommand())return;const n=i.commandName,g=i.guild;
+ if(n==="ownerpanel"){
+  if(!isOwner(i))return i.reply({content:"⛔ Vetem pronari i serverit ose ID-ja e autorizuar OWNER_ID mund ta hape panelin.",ephemeral:true});
+  const payload=await ownerPanelPayload(g,"overview");
+  return i.reply(payload);
+ }
  if(n==="help")return i.reply({embeds:[new EmbedBuilder().setColor(RED).setTitle("🤖 MADARA BOT • KOMANDAT").setDescription("**Komuniteti:** /serverinfo /staff /rules /roles /suggest\n**Aktiviteti:** /rank /leaderboard\n**Moderimi:** /warn /clear /timeout /kick\n**Administrimi:** /announce /poll /setup\n**AI:** /ai ose shkruaj te #🤖・madara-ai\n**Kontroll:** /ping")],ephemeral:true});
  if(n==="serverinfo")return i.reply({embeds:[new EmbedBuilder().setColor(RED).setTitle("📊 "+g.name).setThumbnail(g.iconURL()).addFields({name:"Anetare",value:String(g.memberCount),inline:true},{name:"Kanale",value:String(g.channels.cache.size),inline:true},{name:"Role",value:String(g.roles.cache.size),inline:true},{name:"Krijuar",value:"<t:"+Math.floor(g.createdTimestamp/1000)+":D>",inline:true})],ephemeral:true});
  if(n==="staff")return i.reply({embeds:[new EmbedBuilder().setColor(RED).setTitle("🛡️ STAFI MADARA").setDescription(STAFF.map(x=>{const r=g.roles.cache.find(y=>y.name===x);return (r?"<@&"+r.id+">":x)+": "+(r?r.members.size:0)+" anetare";}).join("\n"))],ephemeral:true});
