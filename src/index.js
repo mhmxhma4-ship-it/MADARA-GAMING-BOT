@@ -16,6 +16,7 @@ const {
 } = require("discord.js");
 
 const { BOT_TOKEN, CLIENT_ID, GUILD_ID, GROQ_API_KEY } = process.env;
+const communityFeatures = require("./community");
 
 if (!BOT_TOKEN || !CLIENT_ID || !GUILD_ID) {
   console.error("Missing BOT_TOKEN, CLIENT_ID, or GUILD_ID in environment.");
@@ -246,6 +247,7 @@ const commands = [
     .addStringOption((option) =>
       option.setName("pyetje").setDescription("Shkruaj pyetjen tende").setRequired(true).setMaxLength(3000)
     ),
+  ...communityFeatures.commands,
 ].map((command) => command.toJSON());
 
 const roleDefinitions = [
@@ -294,6 +296,7 @@ const categoryDefinitions = [
     name: "💬 COMMUNITY",
     channels: [
       { name: "💭・general-chat", type: "text" },
+      { name: "💡・suggestions", type: "text" },
       { name: "😂・memes", type: "text" },
       { name: "📸・screenshots", type: "text" },
       { name: "🤝・find-a-team", type: "text" },
@@ -451,6 +454,7 @@ client.once("ready", async () => {
     const guild = await client.guilds.fetch(GUILD_ID);
     await guild.channels.fetch();
     await ensureAIChannel(guild);
+    communityFeatures.registerCommunity(client);
     await ensureTicketPanel(guild);
     const rest = new REST({ version: "10" }).setToken(BOT_TOKEN);
     await rest.put(Routes.applicationGuildCommands(CLIENT_ID, GUILD_ID), { body: commands });
@@ -643,7 +647,12 @@ client.on("interactionCreate", async (interaction) => {
 
     try {
       await setupGuild(interaction.guild);
-      await interaction.editReply("✅ MADARA GAMING u konfigurua! Kontrollo kategorite dhe rolet ne server.");
+      await interaction.guild.channels.fetch();
+      const rulesChannel = interaction.guild.channels.cache.find((c) => c.name === "📜・server-rules" && c.isTextBased());
+      const rolesChannel = interaction.guild.channels.cache.find((c) => c.name === "🎭・choose-your-role" && c.isTextBased());
+      await communityFeatures.publishRules(rulesChannel);
+      await communityFeatures.publishRolePanel(rolesChannel);
+      await interaction.editReply("✅ MADARA GAMING u konfigurua! Rregullat, rolet dhe kanalet u kontrolluan.");
     } catch (error) {
       console.error("Setup failed:", error);
       await interaction.editReply(
