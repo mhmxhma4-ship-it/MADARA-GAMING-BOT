@@ -248,7 +248,7 @@ const commands = [
       option.setName("pyetje").setDescription("Shkruaj pyetjen tende").setRequired(true).setMaxLength(3000)
     ),
   ...communityFeatures.commands,
-].map((command) => command.toJSON());
+].map((command) => typeof command.toJSON === "function" ? command.toJSON() : command);
 
 const roleDefinitions = [
   { name: "Owner", color: 0xD71920, hoist: true },
