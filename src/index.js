@@ -123,7 +123,7 @@ async function ensureTicketPanel(guild) {
       "Shtyp butonin **Hap Ticket** dhe do te krijohet nje kanal privat vetem per ty dhe stafin.",
       "",
       "Mos hap disa tickets per te njejtin problem. Kur te mbaroje biseda, shtyp **Mbyll Ticket**."
-    ].join("\\n"))
+    ].join("\n"))
     .setFooter({ text: "MADARA GAMING • Support Center" });
   const row = new ActionRowBuilder().addComponents(
     new ButtonBuilder().setCustomId(TICKET_OPEN_ID).setLabel("Hap Ticket").setEmoji("🎫").setStyle(ButtonStyle.Danger)
@@ -213,7 +213,7 @@ async function createTicket(interaction) {
 
 async function closeTicket(interaction) {
   const channel = interaction.channel;
-  const ownerMatch = channel?.topic?.match(/MADARA_TICKET_OWNER:(\\d+);STATUS:OPEN/);
+  const ownerMatch = channel?.topic?.match(/MADARA_TICKET_OWNER:(\d+);STATUS:OPEN/);
   if (!ownerMatch) {
     return interaction.reply({ content: "Ky kanal nuk eshte ticket aktiv.", ephemeral: true });
   }
@@ -481,7 +481,7 @@ client.on("guildMemberAdd", async (member) => {
         "🎫 Nese ke nevoje per ndihme, hap nje ticket te open-a-ticket.",
         "",
         `Tani jemi ${member.guild.memberCount} anetare. GLHF! 🏆`
-      ].join("\\n"))
+      ].join("\n"))
       .setThumbnail(member.user.displayAvatarURL())
       .setFooter({ text: "MADARA GAMING • Play together. Win together." });
     await welcomeChannel.send({ embeds: [embed] });
