@@ -236,6 +236,40 @@ async function decideMatch(i) {
   await refreshLeaderboard(i.guild).catch(() => {});
   return i.reply({ content: "Fituesi u vendos: " + (winner === 1 ? match.team1.team : match.team2.team) + ". U dhane +" + WIN_POINTS + " pike.", ephemeral: true });
 }
+async function removeRegisteredTeam(guild, client, teamName) {
+  const name = String(teamName || "").trim();
+  const reg = state.registrations.find(r => r.team.toLowerCase() === name.toLowerCase());
+  if (!reg) return { ok: false, message: "Skuadra nuk u gjet ne turnament." };
+
+  const relatedMatches = state.matches.filter(m => m.team1.team.toLowerCase() === reg.team.toLowerCase() || m.team2.team.toLowerCase() === reg.team.toLowerCase());
+  let cancelled = 0;
+  for (const match of relatedMatches) {
+    if (match.status === "finished" || match.status === "cancelled") continue;
+    match.status = "cancelled";
+    match.cancelledAt = new Date().toISOString();
+    match.cancelledReason = "Team removed by tournament Owner";
+    cancelled++;
+    const channel = await client.channels.fetch(match.channelId).catch(() => null);
+    if (channel) {
+      const memberIds = [...(match.team1.players || []), ...(match.team2.players || []), ...(match.team1.members || []), ...(match.team2.members || [])];
+      for (const userId of new Set(memberIds)) {
+        await channel.permissionOverwrites.edit(userId, { ViewChannel: true, ReadMessageHistory: true, SendMessages: false, AttachFiles: false }).catch(() => {});
+      }
+      await updateMatchMessage(channel, match).catch(() => {});
+      await channel.send({ embeds: [new EmbedBuilder().setColor(RED).setTitle("🚫 NDESHJA U ANULUA").setDescription("Ekipi **" + reg.team + "** u hoq nga turnamenti nga Owner. Ky ticket eshte mbyllur per mesazhe.") ] }).catch(() => {});
+      await channel.setName(("archived-" + channel.name).slice(0, 100)).catch(() => {});
+    }
+  }
+  state.registrations = state.registrations.filter(r => r.team.toLowerCase() !== reg.team.toLowerCase());
+  delete state.scores[reg.team];
+  save();
+  await refreshPanel(client);
+  await refreshLeaderboard(guild).catch(() => {});
+  return { ok: true, team: reg.team, cancelled };
+}
+function getRegisteredTeams() {
+  return state.registrations.map(r => ({ team: r.team, gameUID: r.gameUID || r.captainUID || "N/A", captainId: r.discordUserId, teammateId: r.teammateDiscordUserId || null, score: state.scores[r.team] || 0 }));
+}
 async function leaderboard(i) {
 async function removeTeam(i, client) {
   const name = i.options.getString("team", true).trim();
@@ -415,4 +449,4 @@ function registerTournament(client) {
     }
   });
 }
-module.exports = { commands, registerTournament };
+module.exports = { commands, registerTournament, getRegisteredTeams, removeRegisteredTeam };
