@@ -13,7 +13,7 @@ function panelEmbed() {
  return new EmbedBuilder().setColor(RED).setTitle("🏆 " + state.title).setDescription([
  "**FORMATI: DUO (2 LOJTARE)**", "**Ku zhvillohen lojrat:** ne Discord-in MADARA GAMING.", "",
  state.status === "open" ? "🟢 REGJISTRIMET JANE HAPUR" : "🔴 REGJISTRIMET JANE MBYLLUR", "",
- "**SHPRERBLIMET**", prizes, "", "**Si regjistrohesh?**",
+ "**SHPERBLIMET**", prizes, "", "**Si regjistrohesh?**",
  "Shtyp **Regjistro DUO**, ploteso emrin e ekipit dhe Free Fire UID-te e te dy lojtareve.",
  "Cdo UID mund te perdoret vetem ne nje ekip.", "", "**Ekipe te regjistruara:** " + state.registrations.length
  ].join("\n")).setFooter({ text: "MADARA GAMING • Fair Play • DUO Tournament" }).setTimestamp();
@@ -49,7 +49,7 @@ async function openTournament(i) {
 }
 async function showRegistrations(i) {
  if (!state.registrations.length) return i.reply({ content: "Ende nuk ka ekipe te regjistruara.", ephemeral: true });
- const lines = state.registrations.slice(0, 40).map((r, n) => "**" + (n + 1) + ". " + r.team + "** — " + r.captainIGN + " (" + r.captainUID + ") + " + r.partnerIGN + " (" + r.partnerUID + ")");
+ const lines = state.registrations.slice(0, 25).map((r, n) => "**" + (n + 1) + ". " + r.team + "** — " + r.captainIGN + " (" + r.captainUID + ") + " + r.partnerIGN + " (" + r.partnerUID + ")");
  return i.reply({ embeds: [new EmbedBuilder().setColor(RED).setTitle("📋 EKIPE DUO TE REGJISTRUARA").setDescription(lines.join("\n")).setFooter({ text: state.registrations.length + " ekipe gjithsej" })], ephemeral: true });
 }
 async function publishWinners(i) {
