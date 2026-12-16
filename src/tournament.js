@@ -106,6 +106,27 @@ async function openTournament(i) {
   await refreshLeaderboard(i.guild).catch(() => {});
   return i.reply({ content: "Regjistrimet DUO u hapen te " + ch + ".", ephemeral: true });
 }
+async function showTeams(i) {
+  if (!state.registrations.length) return i.reply({ content: "Ende nuk ka skuadra te regjistruara ne kete turnament.", ephemeral: true });
+  const sorted = [...state.registrations].sort((a, b) => a.team.localeCompare(b.team));
+  const chunks = []; let current = "";
+  for (let index = 0; index < sorted.length; index++) {
+    const reg = sorted[index];
+    const related = state.matches.filter(m => [m.team1.team, m.team2.team].some(t => t.toLowerCase() === reg.team.toLowerCase()));
+    const active = related.find(m => !["finished", "cancelled"].includes(m.status));
+    const completed = related.filter(m => m.status === "finished").length;
+    const status = active ? (active.status === "voting" ? "🗳️ Votim aktiv" : "🎮 Ne ndeshje") : completed ? "✅ Ka luajtur " + completed + " ndeshje" : "⏳ Ne pritje te kundershtarit";
+    const teammate = reg.teammateDiscordUserId ? "<@" + reg.teammateDiscordUserId + ">" : reg.invitedTeammateId ? "📨 Ftesa ne pritje" : "Nuk ka ftuar ende";
+    const score = state.scores[reg.team] || 0;
+    const block = "**" + (index + 1) + ". " + reg.team + "**\n" + "🆔 UID: `" + (reg.gameUID || reg.captainUID || "N/A") + "`  •  🏆 " + score + " pike\n" + "👤 Kapiteni: <@" + reg.discordUserId + ">\n" + "👥 Shoku: " + teammate + "\n" + "📌 Statusi: " + status + "\n";
+    if (current && (current + "\n" + block).length > 3600) { chunks.push(current); current = ""; }
+    current += (current ? "\n" : "") + block;
+  }
+  if (current) chunks.push(current);
+  const embeds = chunks.slice(0, 10).map((description, index) => new EmbedBuilder().setColor(RED).setTitle("👥 SKUADRAT E REGJISTRUARA" + (chunks.length > 1 ? " • " + (index + 1) + "/" + Math.min(chunks.length, 10) : "")).setDescription(description).setFooter({ text: "Totali: " + sorted.length + " skuadra • MADARA GAMING" }).setTimestamp());
+  if (chunks.length > 10) embeds[9].setFooter({ text: "Shfaqen 250 skuadra nga " + sorted.length + ". • MADARA GAMING" });
+  return i.reply({ embeds, ephemeral: true });
+}
 async function showRegistrations(i) {
   if (!state.registrations.length) return i.reply({ content: "Ende nuk ka ekipe te regjistruara.", ephemeral: true });
   const lines = state.registrations.slice(0, 25).map((r, n) => "**" + (n + 1) + ". " + r.team + "** — UID: " + (r.gameUID || r.captainUID || "N/A"));
@@ -268,6 +289,7 @@ const commands = [
     .addSubcommand(s => s.setName("open").setDescription("Hap regjistrimet DUO.").addStringOption(o => o.setName("titulli").setDescription("Emri i turnamentit").setRequired(false).setMaxLength(100)))
     .addSubcommand(s => s.setName("close").setDescription("Mbyll regjistrimet DUO."))
     .addSubcommand(s => s.setName("list").setDescription("Shfaq ekipet e regjistruara."))
+    .addSubcommand(s => s.setName("teams").setDescription("Shfaq te gjitha skuadrat dhe lojtaret e regjistruar."))
     .addSubcommand(s => s.setName("remove").setDescription("Owner: hiq nje ekip nga turnamenti.").addStringOption(o => o.setName("team").setDescription("Emri ekzakt i ekipit").setRequired(true).setMaxLength(40)))
     .addSubcommand(s => s.setName("decide").setDescription("Stafi vendos fituesin kur votat jane barazim.").addStringOption(o => o.setName("match_id").setDescription("ID e ndeshjes").setRequired(true)).addIntegerOption(o => o.setName("fituesi").setDescription("1 per Team 1, 2 per Team 2").setRequired(true).setMinValue(1).setMaxValue(2)))
     .addSubcommand(s => s.setName("leaderboard").setDescription("Shfaq renditjen me pike."))
@@ -365,6 +387,10 @@ function registerTournament(client) {
       }
       if (!i.isChatInputCommand() || i.commandName !== "tournament") return;
       const sub = i.options.getSubcommand();
+      if (sub === "teams") {
+        if (!isStaff(i)) return i.reply({ content: "Vetem stafi mund te shikoje skuadrat e regjistruara.", ephemeral: true });
+        return showTeams(i);
+      }
       if (sub === "remove") {
         if (!isOwner(i)) return i.reply({ content: "Vetem Owner mund te heqe ekipe nga turnamenti.", ephemeral: true });
         return removeTeam(i, client);
