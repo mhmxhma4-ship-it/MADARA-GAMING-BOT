@@ -32,8 +32,8 @@ function panelEmbed() {
     "**FORMATI: DUO (2 LOJTARE)**", "**Ndeshjet zhvillohen ne Free Fire dhe koordinohen ne Discord.**", "",
     state.status === "open" ? "🟢 REGJISTRIMET JANE HAPUR" : "🔴 REGJISTRIMET JANE MBYLLUR", "",
     "**SHPERBLIMET**", "🥇 **Vendi 1:** 3,000 Diamonds", "🥈 **Vendi 2:** 1,500 Diamonds", "🥉 **Vendi 3:** 500 Diamonds", "",
-    "**Regjistrimi:** Shtyp Regjistro DUO dhe ploteso te dhenat e te dy lojtareve, perfshire Discord ID e partnerit.",
-    "Cdo UID dhe cdo Discord account mund te jete vetem ne nje ekip.", "",
+    "**Regjistrimi:** Vendos vetem emrin e ekipit dhe Free Fire UID.",
+    "Kur regjistrohen dy ekipe, boti i bashkon automatikisht dhe hap ticket privat.", "",
     "**Ekipe te regjistruara:** " + state.registrations.length
   ].join("\n")).setFooter({ text: "MADARA GAMING • DUO Tournament" }).setTimestamp();
 }
@@ -71,7 +71,7 @@ async function openTournament(i) {
 }
 async function showRegistrations(i) {
   if (!state.registrations.length) return i.reply({ content: "Ende nuk ka ekipe te regjistruara.", ephemeral: true });
-  const lines = state.registrations.slice(0, 25).map((r, n) => "**" + (n + 1) + ". " + r.team + "** — " + r.captainIGN + " + " + r.partnerIGN);
+  const lines = state.registrations.slice(0, 25).map((r, n) => "**" + (n + 1) + ". " + r.team + "** — UID: " + (r.gameUID || r.captainUID || "N/A"));
   return i.reply({ embeds: [new EmbedBuilder().setColor(RED).setTitle("📋 EKIPE DUO").setDescription(lines.join("\n"))], ephemeral: true });
 }
 function findTeam(name) {
@@ -100,9 +100,8 @@ async function createMatch(i) {
   const two = findTeam(i.options.getString("team2", true));
   if (!one || !two) return i.reply({ content: "Nuk u gjet nje nga ekipet. Perdorni emrat ekzakte te regjistruar.", ephemeral: true });
   if (one.team.toLowerCase() === two.team.toLowerCase()) return i.reply({ content: "Nuk mund te krijosh ndeshje me te njejtin ekip.", ephemeral: true });
-  if (!one.partnerDiscordId || !two.partnerDiscordId) return i.reply({ content: "Keto ekipe nuk kane Discord ID te partnerit. Duhet te perditesohen regjistrimet.", ephemeral: true });
-  const players = [one.discordUserId, one.partnerDiscordId, two.discordUserId, two.partnerDiscordId];
-  if (new Set(players).size !== 4) return i.reply({ content: "Nje lojtar eshte i regjistruar ne te dy ekipet. Kontrolloni regjistrimet.", ephemeral: true });
+  const players = [one.discordUserId, two.discordUserId];
+  if (new Set(players).size !== 2) return i.reply({ content: "I njejti perdorues nuk mund te regjistroje te dy ekipet.", ephemeral: true });
   const id = String(Date.now()).slice(-8);
   const category = i.guild.channels.cache.find(c => c.type === ChannelType.GuildCategory && (c.name.toLowerCase().includes("tournament") || c.name.includes("FREE FIRE")));
   const overwrites = [
@@ -133,13 +132,13 @@ async function handleVote(i, client) {
   if (!match) return i.reply({ content: "Kjo ndeshje nuk u gjet.", ephemeral: true });
   if (match.status !== "voting") return i.reply({ content: "Votimi nuk eshte aktiv. Duhet te dergohet fillimisht screenshot-i i proves.", ephemeral: true });
   const players = match.team1.players.concat(match.team2.players);
-  if (!players.includes(i.user.id)) return i.reply({ content: "Vetem 4 lojtaret e dy ekipeve mund te votojne.", ephemeral: true });
+  if (!players.includes(i.user.id)) return i.reply({ content: "Vetem perfaqesuesit e dy ekipeve mund te votojne.", ephemeral: true });
   if (match.votes[i.user.id]) return i.reply({ content: "Ti ke votuar tashme. Vota nuk mund te ndryshohet.", ephemeral: true });
   match.votes[i.user.id] = selected;
   const count1 = Object.values(match.votes).filter(v => v === 1).length;
   const count2 = Object.values(match.votes).filter(v => v === 2).length;
   let result = "Vota jote u regjistrua. Team 1: " + count1 + " | Team 2: " + count2 + ".";
-  if (Object.keys(match.votes).length === 4) {
+  if (Object.keys(match.votes).length === 2) {
     if (count1 === count2) {
       match.status = "tie";
       result += " Votimi perfundoi ne barazim. Stafi duhet te vendose fituesin me /tournament decide.";
@@ -211,28 +210,39 @@ function registerTournament(client) {
         const modal = new ModalBuilder().setCustomId("madara_tournament_modal").setTitle("Regjistrimi DUO");
         const fields = [
           ["team", "Emri i ekipit", "p.sh. MADARA SQUAD", 2, 40],
-          ["captain_ign", "Free Fire emri yt", "Emri i lojtari 1", 2, 40],
-          ["captain_uid", "Free Fire UID yt", "UID i lojtari 1", 5, 20],
-          ["partner_data", "Partneri: EMRI | UID | DISCORD ID", "Emri | UID | Discord ID", 25, 100]
+          ["game_uid", "Free Fire UID", "ID e lojes", 5, 20]
         ];
         modal.addComponents(...fields.map(([id, label, placeholder, min, max]) => new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId(id).setLabel(label).setPlaceholder(placeholder).setStyle(TextInputStyle.Short).setMinLength(min).setMaxLength(max).setRequired(true))));
         return i.showModal(modal);
       }
       if (i.isModalSubmit() && i.customId === "madara_tournament_modal") {
         if (state.status !== "open") return i.reply({ content: "Regjistrimet u mbyllen para se te perfundoje formulari.", ephemeral: true });
-        const team = i.fields.getTextInputValue("team").trim(), captainIGN = i.fields.getTextInputValue("captain_ign").trim();
-        const captainUID = i.fields.getTextInputValue("captain_uid").trim().replace(/\s/g, "");
-        const partnerParts = i.fields.getTextInputValue("partner_data").split("|").map(x => x.trim());
-        if (partnerParts.length !== 3) return i.reply({ content: "Te dhenat e partnerit duhen ne formatin: EMRI | UID | DISCORD ID.", ephemeral: true });
-        const partnerIGN = partnerParts[0], partnerUID = partnerParts[1].replace(/\s/g, "");
-        const partnerDiscordId = partnerParts[2].replace(/[<@!>\s]/g, "");
-        if (!/^\d{5,20}$/.test(captainUID) || !/^\d{5,20}$/.test(partnerUID) || captainUID === partnerUID) return i.reply({ content: "UID-te duhet te jene numerike, 5-20 shifra dhe te ndryshme.", ephemeral: true });
-        if (!/^\d{17,20}$/.test(partnerDiscordId) || partnerDiscordId === i.user.id) return i.reply({ content: "Discord ID i partnerit duhet te jete ID numerike 17-20 shifra dhe jo ID jote.", ephemeral: true });
-        const used = state.registrations.some(r => [r.captainUID, r.partnerUID].includes(captainUID) || [r.captainUID, r.partnerUID].includes(partnerUID) || r.discordUserId === partnerDiscordId || r.partnerDiscordId === partnerDiscordId || r.discordUserId === i.user.id || r.partnerDiscordId === i.user.id);
-        if (used) return i.reply({ content: "Njeri nga lojtaret ose UID eshte regjistruar tashme ne nje ekip.", ephemeral: true });
-        state.registrations.push({ team, captainIGN, captainUID, partnerIGN, partnerUID, discordUserId: i.user.id, partnerDiscordId, registeredAt: new Date().toISOString() });
+        const team = i.fields.getTextInputValue("team").trim();
+        const gameUID = i.fields.getTextInputValue("game_uid").trim().replace(/\s/g, "");
+        if (!/^\d{5,20}$/.test(gameUID)) return i.reply({ content: "Free Fire UID duhet te jete numerike dhe 5-20 shifra.", ephemeral: true });
+        if (state.registrations.some(r => r.team.toLowerCase() === team.toLowerCase() || r.gameUID === gameUID || r.discordUserId === i.user.id)) return i.reply({ content: "Ky emer ekipi, UID ose perdorues eshte regjistruar tashme.", ephemeral: true });
+        const registration = { team, gameUID, discordUserId: i.user.id, registeredAt: new Date().toISOString() };
+        state.registrations.push(registration);
         save(); await refreshPanel(client);
-        return i.reply({ content: "Ekipi " + team + " u regjistrua me sukses. Te dy lojtaret jane lidhur me Discord.", ephemeral: true });
+        const waiting = state.registrations.filter(r => !state.matches.some(m => [m.team1.team, m.team2.team].includes(r.team)));
+        let notice = "Ekipi " + team + " u regjistrua. Boti do ta bashkoje automatikisht me ekipin tjeter qe regjistrohet.";
+        if (waiting.length >= 2) {
+          const one = waiting[0], two = waiting[1];
+          const id = String(Date.now()).slice(-8);
+          const category = i.guild.channels.cache.find(ch => ch.type === ChannelType.GuildCategory && (ch.name.toLowerCase().includes("tournament") || ch.name.includes("FREE FIRE")));
+          const overwrites = [
+            { id: i.guild.roles.everyone.id, deny: [PermissionFlagsBits.ViewChannel] },
+            { id: i.guild.members.me.id, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ReadMessageHistory, PermissionFlagsBits.ManageChannels, PermissionFlagsBits.AttachFiles, PermissionFlagsBits.EmbedLinks] },
+            ...[one.discordUserId, two.discordUserId].map(uid => ({ id: uid, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ReadMessageHistory, PermissionFlagsBits.AttachFiles, PermissionFlagsBits.EmbedLinks] })),
+            ...i.guild.roles.cache.filter(r => STAFF.includes(r.name)).map(r => ({ id: r.id, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ReadMessageHistory, PermissionFlagsBits.AttachFiles] }))
+          ];
+          const ch = await i.guild.channels.create({ name: "match-" + safeName(one.team) + "-vs-" + safeName(two.team) + "-" + id, type: ChannelType.GuildText, ...(category ? { parent: category.id } : {}), permissionOverwrites: overwrites, topic: "Ticket privat DUO #" + id + ". Room ID, password dhe screenshot proof." });
+          const match = { id, channelId: ch.id, team1: { team: one.team, players: [one.discordUserId] }, team2: { team: two.team, players: [two.discordUserId] }, votes: {}, status: "waiting-proof", createdAt: new Date().toISOString(), pointsAwarded: false };
+          state.matches.push(match); save();
+          await ch.send({ content: "<@" + one.discordUserId + "> <@" + two.discordUserId + "> — u krijua ndeshja juaj. Dergo Room ID dhe Password ketu. Pas lojes ngarkoni screenshot-in e proves.", embeds: [matchEmbed(match)] });
+          notice += "\nNdeshja u krijua automatikisht me **" + one.team + " vs " + two.team + "**: " + ch;
+        }
+        return i.reply({ content: notice, ephemeral: true });
       }
       if (!i.isChatInputCommand() || i.commandName !== "tournament") return;
       const sub = i.options.getSubcommand();
