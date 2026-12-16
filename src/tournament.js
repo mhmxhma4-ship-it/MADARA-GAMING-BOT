@@ -30,7 +30,7 @@ function isStaff(i) {
 function leaderboardEmbed() {
   const entries = Object.entries(state.scores).sort((a, b) => b[1] - a[1]);
   return new EmbedBuilder().setColor(RED).setTitle("🏆 MADARA DUO LEADERBOARD")
-    .setDescription(entries.length ? entries.map((e, n) => "**" + (n + 1) + ". " + e[0] + "** — " + e[1] + " pike").join("\\n") : "Ende nuk ka ekipe me pike. Pikët shtohen pas cdo ndeshjeje te konfirmuar.")
+    .setDescription(entries.length ? entries.map((e, n) => "**" + (n + 1) + ". " + e[0] + "** — " + e[1] + " pike").join("\n") : "Ende nuk ka ekipe me pike. Pikët shtohen pas cdo ndeshjeje te konfirmuar.")
     .setFooter({ text: "Vetem fitoret japin pike • MADARA GAMING" }).setTimestamp();
 }
 async function refreshLeaderboard(guild) {
@@ -96,6 +96,7 @@ async function openTournament(i) {
   const msg = await ch.send({ embeds: [panelEmbed()], components: panelComponents() });
   state.panelMessageId = msg.id;
   save();
+  await refreshLeaderboard(i.guild).catch(() => {});
   return i.reply({ content: "Regjistrimet DUO u hapen te " + ch + ".", ephemeral: true });
 }
 async function showRegistrations(i) {
@@ -224,10 +225,7 @@ const commands = [
 
 function registerTournament(client) {
   load();
-  client.once("ready", async () => {
-    const guild = await client.guilds.fetch(process.env.GUILD_ID).catch(() => null);
-    if (guild) await refreshLeaderboard(guild).catch(e => console.error("Leaderboard init failed:", e));
-  });
+  client.guilds.fetch(process.env.GUILD_ID).then(guild => refreshLeaderboard(guild)).catch(e => console.error("Leaderboard init failed:", e));
   client.on("messageCreate", async message => {
     if (message.author.bot || !message.guild) return;
     const match = state.matches.find(m => m.channelId === message.channelId && m.status === "waiting-proof");
