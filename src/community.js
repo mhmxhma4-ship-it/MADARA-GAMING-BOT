@@ -34,17 +34,17 @@ function ownerRows(page="overview", teams=[]){
   new ButtonBuilder().setCustomId("madara_owner_bot").setLabel("Bot Control").setEmoji("🤖").setStyle(ButtonStyle.Secondary),
   new ButtonBuilder().setCustomId("madara_owner_logs").setLabel("Audit Logs").setEmoji("📋").setStyle(ButtonStyle.Secondary)
  ),new ActionRowBuilder().addComponents(
-  new ButtonBuilder().setCustomId("madara_owner_tournamentTeams").setLabel("Skuadrat e turnamentit").setEmoji("🏆").setStyle(ButtonStyle.Primary)
+  new ButtonBuilder().setCustomId("madara_owner_tournamentTeams").setLabel("Remove Team").setEmoji("🏆").setStyle(ButtonStyle.Primary)
  )];
  if(page==="tournamentTeams" && teams.length){
-  rows.push(new ActionRowBuilder().addComponents(new StringSelectMenuBuilder().setCustomId("madara_owner_team_select").setPlaceholder("Zgjidh skuadren qe do te heqesh").addOptions(teams.slice(0,25).map(x=>({label:x.team.slice(0,100),value:x.team.slice(0,100),description:"UID: "+String(x.gameUID).slice(0,40)+" • "+x.score+" pike"})))));
+  rows.push(new ActionRowBuilder().addComponents(new StringSelectMenuBuilder().setCustomId("madara_owner_team_select").setPlaceholder("Zgjidh ekipin qe do te heqesh").addOptions(teams.slice(0,25).map(x=>({label:x.team.slice(0,100),value:x.team.slice(0,100),description:"UID: "+String(x.gameUID).slice(0,40)+" • "+x.score+" pike"})))));
  }
  return rows;
 }
 async function ownerPanelPayload(guild,page="overview",tournamentApi=null,notice=""){
  const base=new EmbedBuilder().setColor(RED).setTitle("👑 MADARA OWNER PANEL").setFooter({text:"MADARA GAMING • Panel privat"}).setTimestamp();
  if(page==="overview"){
-  base.setDescription("Kontrolli kryesor i serverit. Zgjidh nje seksion nga butonat me poshte.")
+  base.setDescription("Kontrolli kryesor i serverit. Per te pare ose hequr nje skuader, shtyp butonin **Remove Team**.")
    .addFields({name:"👥 Anetare",value:String(guild.memberCount),inline:true},{name:"💬 Kanale",value:String(guild.channels.cache.size),inline:true},{name:"🎭 Role",value:String(guild.roles.cache.size),inline:true},{name:"👑 Pronari",value:"<@"+guild.ownerId+">",inline:true},{name:"🤖 Bot",value:"Aktiv",inline:true},{name:"🆔 Server ID",value:guild.id,inline:true});
  } else if(page==="members"){
   const roles=["Owner","Head Admin","Moderator","VIP","Pro Player","Gamer","Member"];
@@ -57,7 +57,7 @@ async function ownerPanelPayload(guild,page="overview",tournamentApi=null,notice
   base.setTitle("🤖 KONTROLLI I BOTIT").setDescription(["**Status:** Procesi eshte aktiv nese po sheh kete panel.","**MADARA AI:** "+(process.env.GROQ_API_KEY?"API key eshte vendosur":"Mungon GROQ_API_KEY"),"**Server i lidhur:** "+guild.name,"**Komandat:** /ping, /ai, /setup, /ownerpanel dhe komandat e komunitetit.","","Ky seksion eshte informues; nuk ndryshon konfigurimet ose celesat sekrete."].join("\n"));
  } else if(page==="tournamentTeams"){
   const teams=tournamentApi?.getRegisteredTeams?.()||[];
-  base.setTitle("🏆 MENAXHIMI I SKUADRAVE").setDescription(teams.length ? teams.map((x,n)=>"**"+(n+1)+". "+x.team+"**\nUID: \`"+x.gameUID+"\` • "+x.score+" pike\nKapiteni: <@"+x.captainId+"> • Shoku: "+(x.teammateId?"<@"+x.teammateId+">":"Pa shok te lidhur")).join("\n\n").slice(0,3900) : "Nuk ka skuadra te regjistruara ne kete turnament.");
+  base.setTitle("🏆 REMOVE TEAM • SKUADRAT").setDescription(teams.length ? teams.map((x,n)=>"**"+(n+1)+". "+x.team+"**\nUID: \`"+x.gameUID+"\` • "+x.score+" pike\nKapiteni: <@"+x.captainId+"> • Shoku: "+(x.teammateId?"<@"+x.teammateId+">":"Pa shok te lidhur")).join("\n\n").slice(0,3900) : "Nuk ka skuadra te regjistruara ne kete turnament.");
   if(notice)base.addFields({name:"Veprimi i fundit",value:notice.slice(0,1000)});
   if(teams.length>25)base.setFooter({text:"Shfaqen 25 skuadrat e para nga "+teams.length+"."});
  } else if(page==="logs"){
