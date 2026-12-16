@@ -27,6 +27,10 @@ function save() {
 function isStaff(i) {
   return Boolean(i.memberPermissions?.has(PermissionFlagsBits.Administrator) || i.member?.roles?.cache?.some(r => STAFF.includes(r.name)));
 }
+
+function isOwner(i) {
+  return Boolean(i.guild?.ownerId === i.user.id || i.member?.roles?.cache?.some(r => r.name === "Owner"));
+}
 function leaderboardEmbed() {
   const entries = Object.entries(state.scores).sort((a, b) => b[1] - a[1]);
   return new EmbedBuilder().setColor(RED).setTitle("🏆 MADARA DUO LEADERBOARD")
@@ -115,7 +119,7 @@ function safeName(name) {
 }
 function matchEmbed(match) {
   return new EmbedBuilder().setColor(RED).setTitle("🎮 DUO MATCH #" + match.id)
-    .setDescription("**" + match.team1.team + " vs " + match.team2.team + "**\n\nNjoftoni ketu Room ID dhe Room Password qe ekipi tjeter te futet ne loje.\n\nPas perfundimit, dergoni screenshot-in e rezultatit si prove. Pastaj perdorni butonat e votimit.\n\n**Votat:** " + Object.keys(match.votes).length + "/2\n**Statusi:** " + (match.status === "voting" ? "Votimi aktiv" : match.status === "finished" ? "Perfunduar" : "Ne pritje te proves"))
+    .setDescription("**" + match.team1.team + " vs " + match.team2.team + "**\n\nNjoftoni ketu Room ID dhe Room Password qe ekipi tjeter te futet ne loje.\n\nPas perfundimit, dergoni screenshot-in e rezultatit si prove. Pastaj perdorni butonat e votimit.\n\n**Votat:** " + Object.keys(match.votes).length + "/2\n**Statusi:** " + (match.status === "voting" ? "Votimi aktiv" : match.status === "finished" ? "Perfunduar" : match.status === "cancelled" ? "Anuluar nga Owner" : "Ne pritje te proves"))
     .setFooter({ text: "Voton nga nje perfaqesues i secilit ekip. Fitorja = " + WIN_POINTS + " pike." });
 }
 function matchButtons(match) {
@@ -212,6 +216,48 @@ async function decideMatch(i) {
   return i.reply({ content: "Fituesi u vendos: " + (winner === 1 ? match.team1.team : match.team2.team) + ". U dhane +" + WIN_POINTS + " pike.", ephemeral: true });
 }
 async function leaderboard(i) {
+async function removeTeam(i, client) {
+  const name = i.options.getString("team", true).trim();
+  const reg = state.registrations.find(r => r.team.toLowerCase() === name.toLowerCase());
+  if (!reg) return i.reply({ content: "Nuk u gjet ekipi **" + name + "** ne kete turnament.", ephemeral: true });
+
+  const relatedMatches = state.matches.filter(m => m.team1.team.toLowerCase() === reg.team.toLowerCase() || m.team2.team.toLowerCase() === reg.team.toLowerCase());
+  const cancelled = [];
+  for (const match of relatedMatches) {
+    if (match.status === "finished" || match.status === "cancelled") continue;
+    match.status = "cancelled";
+    match.cancelledAt = new Date().toISOString();
+    match.cancelledReason = "Team removed by tournament Owner";
+    cancelled.push(match);
+    const channel = await client.channels.fetch(match.channelId).catch(() => null);
+    if (channel) {
+      const memberIds = [
+        ...(match.team1.players || []), ...(match.team2.players || []),
+        ...(match.team1.members || []), ...(match.team2.members || [])
+      ];
+      for (const userId of new Set(memberIds)) {
+        await channel.permissionOverwrites.edit(userId, { ViewChannel: true, ReadMessageHistory: true, SendMessages: false, AttachFiles: false }).catch(() => {});
+      }
+      await updateMatchMessage(channel, match).catch(() => {});
+      await channel.send({ embeds: [new EmbedBuilder().setColor(RED).setTitle("🚫 NDESHJA U ANULUA").setDescription("Ekipi **" + reg.team + "** u hoq nga turnamenti nga Owner. Ky ticket eshte mbyllur per mesazhe.") ] }).catch(() => {});
+      await channel.setName(("archived-" + channel.name).slice(0, 100)).catch(() => {});
+    }
+  }
+
+  state.registrations = state.registrations.filter(r => r.team.toLowerCase() !== reg.team.toLowerCase());
+  delete state.scores[reg.team];
+  save();
+  await refreshPanel(client);
+  await refreshLeaderboard(i.guild).catch(() => {});
+  return i.reply({
+    content: "Ekipi **" + reg.team + "** u hoq nga turnamenti.\n" +
+      "• Ticket-e aktive te anuluara dhe te mbyllura: **" + cancelled.length + "**\n" +
+      "• Pikët e ekipit u hoqen nga leaderboard.\n" +
+      "• Ndeshjet e perfunduara mbeten ne historik.",
+    ephemeral: true
+  });
+}
+
   const entries = Object.entries(state.scores).sort((a, b) => b[1] - a[1]);
   if (!entries.length) return i.reply({ content: "Ende nuk ka ekipe me pike.", ephemeral: true });
   const lines = entries.map((e, n) => (n + 1) + ". **" + e[0] + "** — " + e[1] + " pike");
@@ -222,6 +268,7 @@ const commands = [
     .addSubcommand(s => s.setName("open").setDescription("Hap regjistrimet DUO.").addStringOption(o => o.setName("titulli").setDescription("Emri i turnamentit").setRequired(false).setMaxLength(100)))
     .addSubcommand(s => s.setName("close").setDescription("Mbyll regjistrimet DUO."))
     .addSubcommand(s => s.setName("list").setDescription("Shfaq ekipet e regjistruara."))
+    .addSubcommand(s => s.setName("remove").setDescription("Owner: hiq nje ekip nga turnamenti.").addStringOption(o => o.setName("team").setDescription("Emri ekzakt i ekipit").setRequired(true).setMaxLength(40)))
     .addSubcommand(s => s.setName("decide").setDescription("Stafi vendos fituesin kur votat jane barazim.").addStringOption(o => o.setName("match_id").setDescription("ID e ndeshjes").setRequired(true)).addIntegerOption(o => o.setName("fituesi").setDescription("1 per Team 1, 2 per Team 2").setRequired(true).setMinValue(1).setMaxValue(2)))
     .addSubcommand(s => s.setName("leaderboard").setDescription("Shfaq renditjen me pike."))
 ].map(c => c.toJSON());
@@ -318,6 +365,10 @@ function registerTournament(client) {
       }
       if (!i.isChatInputCommand() || i.commandName !== "tournament") return;
       const sub = i.options.getSubcommand();
+      if (sub === "remove") {
+        if (!isOwner(i)) return i.reply({ content: "Vetem Owner mund te heqe ekipe nga turnamenti.", ephemeral: true });
+        return removeTeam(i, client);
+      }
       if (sub === "leaderboard") return leaderboard(i);
       if (sub === "list") {
         if (!isStaff(i)) return i.reply({ content: "Vetem stafi mund te shikoje listen e regjistrimeve.", ephemeral: true });
