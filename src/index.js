@@ -456,7 +456,7 @@ client.once("ready", async () => {
     const guild = await client.guilds.fetch(GUILD_ID);
     await guild.channels.fetch();
     await ensureAIChannel(guild);
-    communityFeatures.registerCommunity(client);
+    communityFeatures.registerCommunity(client, tournamentFeatures);
     tournamentFeatures.registerTournament(client);
     await ensureTicketPanel(guild);
     const rest = new REST({ version: "10" }).setToken(BOT_TOKEN);
