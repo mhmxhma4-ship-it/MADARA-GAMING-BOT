@@ -112,7 +112,7 @@ function safeName(name) {
 }
 function matchEmbed(match) {
   return new EmbedBuilder().setColor(RED).setTitle("🎮 DUO MATCH #" + match.id)
-    .setDescription("**" + match.team1.team + " vs " + match.team2.team + "**\n\nNjoftoni ketu Room ID dhe Room Password qe ekipi tjeter te futet ne loje.\n\nPas perfundimit, dergoni screenshot-in e rezultatit si prove. Pastaj perdorni butonat e votimit.\n\n**Votat:** " + Object.keys(match.votes).length + "/4\n**Statusi:** " + (match.status === "voting" ? "Votimi aktiv" : match.status === "finished" ? "Perfunduar" : "Ne pritje te proves"))
+    .setDescription("**" + match.team1.team + " vs " + match.team2.team + "**\n\nNjoftoni ketu Room ID dhe Room Password qe ekipi tjeter te futet ne loje.\n\nPas perfundimit, dergoni screenshot-in e rezultatit si prove. Pastaj perdorni butonat e votimit.\n\n**Votat:** " + Object.keys(match.votes).length + "/2\n**Statusi:** " + (match.status === "voting" ? "Votimi aktiv" : match.status === "finished" ? "Perfunduar" : "Ne pritje te proves"))
     .setFooter({ text: "Voton nga nje perfaqesues i secilit ekip. Fitorja = " + WIN_POINTS + " pike." });
 }
 function matchButtons(match) {
