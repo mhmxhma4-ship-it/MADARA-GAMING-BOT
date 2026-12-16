@@ -112,7 +112,7 @@ function safeName(name) {
 function matchEmbed(match) {
   return new EmbedBuilder().setColor(RED).setTitle("🎮 DUO MATCH #" + match.id)
     .setDescription("**" + match.team1.team + " vs " + match.team2.team + "**\n\nNjoftoni ketu Room ID dhe Room Password qe ekipi tjeter te futet ne loje.\n\nPas perfundimit, dergoni screenshot-in e rezultatit si prove. Pastaj perdorni butonat e votimit.\n\n**Votat:** " + Object.keys(match.votes).length + "/4\n**Statusi:** " + (match.status === "voting" ? "Votimi aktiv" : match.status === "finished" ? "Perfunduar" : "Ne pritje te proves"))
-    .setFooter({ text: "Vetem 4 lojtaret e ketyre dy ekipeve mund te votojne. Fitorja = " + WIN_POINTS + " pike." });
+    .setFooter({ text: "Voton nga nje perfaqesues i secilit ekip. Fitorja = " + WIN_POINTS + " pike." });
 }
 function matchButtons(match) {
   return [new ActionRowBuilder().addComponents(
@@ -144,7 +144,7 @@ async function createMatch(i) {
     type: ChannelType.GuildText, ...(category ? { parent: category.id } : {}),
     permissionOverwrites: overwrites, topic: "Ticket privat i ndeshjes DUO #" + id + ". Room ID, password dhe proof."
   });
-  const match = { id, channelId: ch.id, team1: { team: one.team, players: [one.discordUserId, one.partnerDiscordId] }, team2: { team: two.team, players: [two.discordUserId, two.partnerDiscordId] }, votes: {}, status: "waiting-proof", createdAt: new Date().toISOString(), pointsAwarded: false };
+  const match = { id, channelId: ch.id, team1: { team: one.team, players: [one.discordUserId] }, team2: { team: two.team, players: [two.discordUserId] }, votes: {}, status: "waiting-proof", createdAt: new Date().toISOString(), pointsAwarded: false };
   state.matches.push(match); save();
   await ch.send({ content: players.map(x => "<@" + x + ">").join(" ") + " — stafi: ndeshja juaj u krijua.", embeds: [matchEmbed(match)], components: [] });
   return i.reply({ content: "Ticket-i privat u krijua: " + ch + "\nRoom ID dhe Password ndahen brenda ketij kanali.", ephemeral: true });
@@ -218,7 +218,6 @@ const commands = [
     .addSubcommand(s => s.setName("open").setDescription("Hap regjistrimet DUO.").addStringOption(o => o.setName("titulli").setDescription("Emri i turnamentit").setRequired(false).setMaxLength(100)))
     .addSubcommand(s => s.setName("close").setDescription("Mbyll regjistrimet DUO."))
     .addSubcommand(s => s.setName("list").setDescription("Shfaq ekipet e regjistruara."))
-    .addSubcommand(s => s.setName("match").setDescription("Krijo ticket privat per dy ekipe.").addStringOption(o => o.setName("team1").setDescription("Emri ekzakt i ekipit te pare").setRequired(true).setMaxLength(40)).addStringOption(o => o.setName("team2").setDescription("Emri ekzakt i ekipit te dyte").setRequired(true).setMaxLength(40)))
     .addSubcommand(s => s.setName("decide").setDescription("Stafi vendos fituesin kur votat jane barazim.").addStringOption(o => o.setName("match_id").setDescription("ID e ndeshjes").setRequired(true)).addIntegerOption(o => o.setName("fituesi").setDescription("1 per Team 1, 2 per Team 2").setRequired(true).setMinValue(1).setMaxValue(2)))
     .addSubcommand(s => s.setName("leaderboard").setDescription("Shfaq renditjen me pike."))
 ].map(c => c.toJSON());
@@ -234,7 +233,7 @@ function registerTournament(client) {
     const match = state.matches.find(m => m.channelId === message.channelId && m.status === "waiting-proof");
     if (!match || !message.attachments.some(a => a.contentType?.startsWith("image/") || /\.(png|jpe?g|webp)$/i.test(a.name || a.url))) return;
     match.proofMessageId = message.id; match.status = "voting"; save();
-    await message.channel.send({ embeds: [new EmbedBuilder().setColor(RED).setTitle("📸 PROVA U PRANUA").setDescription("Screenshot-i u dergua. Tani 4 lojtaret mund te votojne per fituesin.")], components: matchButtons(match) });
+    await message.channel.send({ embeds: [new EmbedBuilder().setColor(RED).setTitle("📸 PROVA U PRANUA").setDescription("Screenshot-i u dergua. Tani perfaqesuesit e dy ekipeve votojne per fituesin.")], components: matchButtons(match) });
     await updateMatchMessage(message.channel, match).catch(() => {});
   });
   client.on("interactionCreate", async i => {
@@ -293,7 +292,6 @@ function registerTournament(client) {
         state.status = "closed"; save(); await refreshPanel(client);
         return i.reply({ content: "Regjistrimet u mbyllen. U regjistruan " + state.registrations.length + " ekipe.", ephemeral: true });
       }
-      if (sub === "match") return createMatch(i);
       if (sub === "decide") return decideMatch(i);
     } catch (e) {
       console.error("Tournament system error:", e);
