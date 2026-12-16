@@ -277,7 +277,7 @@ function registerTournament(client) {
         if (reg.teammateDiscordUserId) return i.reply({ content: "Ekipi yt ka tashme nje shok te lidhur.", ephemeral: true });
         const raw = i.fields.getTextInputValue("teammate_id").trim();
         const teammateId = raw.replace(/[<@!>]/g, "");
-        if (!/^\\d{17,20}$/.test(teammateId) || teammateId === i.user.id) return i.reply({ content: "Vendos nje Discord ID te vlefshem te nje personi tjeter.", ephemeral: true });
+        if (!/^\d{17,20}$/.test(teammateId) || teammateId === i.user.id) return i.reply({ content: "Vendos nje Discord ID te vlefshem te nje personi tjeter.", ephemeral: true });
         if (state.registrations.some(r => r.discordUserId === teammateId || r.teammateDiscordUserId === teammateId || r.invitedTeammateId === teammateId)) return i.reply({ content: "Ky person eshte regjistruar ose ka nje ftese aktive ne nje ekip tjeter.", ephemeral: true });
         const member = await i.guild.members.fetch(teammateId).catch(() => null);
         if (!member) return i.reply({ content: "Nuk e gjeta kete person ne serverin MADARA GAMING. Kontrollo Discord ID.", ephemeral: true });
