@@ -10,7 +10,7 @@ const OPEN_ID = "madara_tournament_register";
 const FILE = path.join(process.cwd(), "data", "tournament.json");
 const STAFF = ["Owner", "Head Admin", "Moderator"];
 const WIN_POINTS = 3;
-let state = { status: "closed", title: "MADARA GAMING DUO CUP", registrations: [], panelChannelId: null, panelMessageId: null, openedAt: null, winners: {}, matches: [], scores: {} };
+let state = { status: "closed", title: "MADARA GAMING DUO CUP", registrations: [], panelChannelId: null, panelMessageId: null, leaderboardChannelId: null, leaderboardMessageId: null, openedAt: null, winners: {}, matches: [], scores: {} };
 
 function load() {
   try {
@@ -26,6 +26,35 @@ function save() {
 }
 function isStaff(i) {
   return Boolean(i.memberPermissions?.has(PermissionFlagsBits.Administrator) || i.member?.roles?.cache?.some(r => STAFF.includes(r.name)));
+}
+function leaderboardEmbed() {
+  const entries = Object.entries(state.scores).sort((a, b) => b[1] - a[1]);
+  return new EmbedBuilder().setColor(RED).setTitle("🏆 MADARA DUO LEADERBOARD")
+    .setDescription(entries.length ? entries.map((e, n) => "**" + (n + 1) + ". " + e[0] + "** — " + e[1] + " pike").join("\\n") : "Ende nuk ka ekipe me pike. Pikët shtohen pas cdo ndeshjeje te konfirmuar.")
+    .setFooter({ text: "Vetem fitoret japin pike • MADARA GAMING" }).setTimestamp();
+}
+async function refreshLeaderboard(guild) {
+  if (!guild) return;
+  await guild.channels.fetch();
+  let ch = state.leaderboardChannelId ? guild.channels.cache.get(state.leaderboardChannelId) : null;
+  if (!ch) ch = guild.channels.cache.find(x => x.name === "🏆・tournament-leaderboard" && x.isTextBased());
+  if (!ch) {
+    const category = guild.channels.cache.find(x => x.type === ChannelType.GuildCategory && x.name.includes("FREE FIRE"));
+    ch = await guild.channels.create({ name: "🏆・tournament-leaderboard", type: ChannelType.GuildText, ...(category ? { parent: category.id } : {}), permissionOverwrites: [
+      { id: guild.roles.everyone.id, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.ReadMessageHistory], deny: [PermissionFlagsBits.SendMessages] },
+      { id: guild.members.me.id, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.ReadMessageHistory, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ManageMessages] },
+      ...guild.roles.cache.filter(r => STAFF.includes(r.name)).map(r => ({ id: r.id, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.ReadMessageHistory, PermissionFlagsBits.SendMessages] }))
+    ] });
+  }
+  state.leaderboardChannelId = ch.id;
+  let msg = state.leaderboardMessageId ? await ch.messages.fetch(state.leaderboardMessageId).catch(() => null) : null;
+  if (!msg) {
+    const recent = await ch.messages.fetch({ limit: 20 }).catch(() => null);
+    msg = recent?.find(m => m.author.id === ch.client.user.id && m.embeds.some(e => e.title === "🏆 MADARA DUO LEADERBOARD"));
+  }
+  if (msg) { state.leaderboardMessageId = msg.id; await msg.edit({ embeds: [leaderboardEmbed()] }); }
+  else { msg = await ch.send({ embeds: [leaderboardEmbed()] }); state.leaderboardMessageId = msg.id; }
+  save();
 }
 function panelEmbed() {
   return new EmbedBuilder().setColor(RED).setTitle("🏆 " + state.title).setDescription([
@@ -154,6 +183,7 @@ async function handleVote(i, client) {
     }
   }
   save();
+  await refreshLeaderboard(i.guild).catch(() => {});
   const channel = await client.channels.fetch(match.channelId).catch(() => null);
   if (channel) await updateMatchMessage(channel, match).catch(() => {});
   await i.reply({ content: result, ephemeral: true });
@@ -174,6 +204,7 @@ async function decideMatch(i) {
     match.pointsAwarded = true;
   }
   save();
+  await refreshLeaderboard(i.guild).catch(() => {});
   return i.reply({ content: "Fituesi u vendos: " + (winner === 1 ? match.team1.team : match.team2.team) + ". U dhane +" + WIN_POINTS + " pike.", ephemeral: true });
 }
 async function leaderboard(i) {
@@ -194,6 +225,10 @@ const commands = [
 
 function registerTournament(client) {
   load();
+  client.once("ready", async () => {
+    const guild = await client.guilds.fetch(process.env.GUILD_ID).catch(() => null);
+    if (guild) await refreshLeaderboard(guild).catch(e => console.error("Leaderboard init failed:", e));
+  });
   client.on("messageCreate", async message => {
     if (message.author.bot || !message.guild) return;
     const match = state.matches.find(m => m.channelId === message.channelId && m.status === "waiting-proof");
