@@ -17,6 +17,7 @@ const {
 
 const { BOT_TOKEN, CLIENT_ID, GUILD_ID, GROQ_API_KEY } = process.env;
 const communityFeatures = require("./community");
+const tournamentFeatures = require("./tournament");
 
 if (!BOT_TOKEN || !CLIENT_ID || !GUILD_ID) {
   console.error("Missing BOT_TOKEN, CLIENT_ID, or GUILD_ID in environment.");
@@ -248,6 +249,7 @@ const commands = [
       option.setName("pyetje").setDescription("Shkruaj pyetjen tende").setRequired(true).setMaxLength(3000)
     ),
   ...communityFeatures.commands,
+  ...tournamentFeatures.commands,
 ].map((command) => typeof command.toJSON === "function" ? command.toJSON() : command);
 
 const roleDefinitions = [
@@ -455,6 +457,7 @@ client.once("ready", async () => {
     await guild.channels.fetch();
     await ensureAIChannel(guild);
     communityFeatures.registerCommunity(client);
+    tournamentFeatures.registerTournament(client);
     await ensureTicketPanel(guild);
     const rest = new REST({ version: "10" }).setToken(BOT_TOKEN);
     await rest.put(Routes.applicationGuildCommands(CLIENT_ID, GUILD_ID), { body: commands });
