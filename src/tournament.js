@@ -213,9 +213,7 @@ function registerTournament(client) {
           ["team", "Emri i ekipit", "p.sh. MADARA SQUAD", 2, 40],
           ["captain_ign", "Free Fire emri yt", "Emri i lojtari 1", 2, 40],
           ["captain_uid", "Free Fire UID yt", "UID i lojtari 1", 5, 20],
-          ["partner_ign", "Free Fire emri i partnerit", "Emri i lojtari 2", 2, 40],
-          ["partner_uid", "Free Fire UID i partnerit", "UID i lojtari 2", 5, 20],
-          ["partner_discord", "Discord ID i partnerit", "17-20 shifra, jo @mention", 17, 20]
+          ["partner_data", "Partneri: EMRI | UID | DISCORD ID", "Emri | UID | Discord ID", 25, 100]
         ];
         modal.addComponents(...fields.map(([id, label, placeholder, min, max]) => new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId(id).setLabel(label).setPlaceholder(placeholder).setStyle(TextInputStyle.Short).setMinLength(min).setMaxLength(max).setRequired(true))));
         return i.showModal(modal);
@@ -224,8 +222,10 @@ function registerTournament(client) {
         if (state.status !== "open") return i.reply({ content: "Regjistrimet u mbyllen para se te perfundoje formulari.", ephemeral: true });
         const team = i.fields.getTextInputValue("team").trim(), captainIGN = i.fields.getTextInputValue("captain_ign").trim();
         const captainUID = i.fields.getTextInputValue("captain_uid").trim().replace(/\s/g, "");
-        const partnerIGN = i.fields.getTextInputValue("partner_ign").trim(), partnerUID = i.fields.getTextInputValue("partner_uid").trim().replace(/\s/g, "");
-        const partnerDiscordId = i.fields.getTextInputValue("partner_discord").trim().replace(/[<@!>\\s]/g, "");
+        const partnerParts = i.fields.getTextInputValue("partner_data").split("|").map(x => x.trim());
+        if (partnerParts.length !== 3) return i.reply({ content: "Te dhenat e partnerit duhen ne formatin: EMRI | UID | DISCORD ID.", ephemeral: true });
+        const partnerIGN = partnerParts[0], partnerUID = partnerParts[1].replace(/\s/g, "");
+        const partnerDiscordId = partnerParts[2].replace(/[<@!>\s]/g, "");
         if (!/^\d{5,20}$/.test(captainUID) || !/^\d{5,20}$/.test(partnerUID) || captainUID === partnerUID) return i.reply({ content: "UID-te duhet te jene numerike, 5-20 shifra dhe te ndryshme.", ephemeral: true });
         if (!/^\d{17,20}$/.test(partnerDiscordId) || partnerDiscordId === i.user.id) return i.reply({ content: "Discord ID i partnerit duhet te jete ID numerike 17-20 shifra dhe jo ID jote.", ephemeral: true });
         const used = state.registrations.some(r => [r.captainUID, r.partnerUID].includes(captainUID) || [r.captainUID, r.partnerUID].includes(partnerUID) || r.discordUserId === partnerDiscordId || r.partnerDiscordId === partnerDiscordId || r.discordUserId === i.user.id || r.partnerDiscordId === i.user.id);
