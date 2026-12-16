@@ -56,7 +56,10 @@ async function refreshLeaderboard(guild) {
   else { msg = await ch.send({ embeds: [leaderboardEmbed()] }); state.leaderboardMessageId = msg.id; }
   save();
 }
-function inviteButton() {\n  return [new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId("madara_team_invite").setLabel("Fto shokun").setEmoji("👥").setStyle(ButtonStyle.Primary))];\n}\nfunction panelEmbed() {
+function inviteButton() {
+  return [new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId("madara_team_invite").setLabel("Fto shokun").setEmoji("👥").setStyle(ButtonStyle.Primary))];
+}
+function panelEmbed() {
   return new EmbedBuilder().setColor(RED).setTitle("🏆 " + state.title).setDescription([
     "**FORMATI: DUO (2 LOJTARE)**", "**Ndeshjet zhvillohen ne Free Fire dhe koordinohen ne Discord.**", "",
     state.status === "open" ? "🟢 REGJISTRIMET JANE HAPUR" : "🔴 REGJISTRIMET JANE MBYLLUR", "",
@@ -236,7 +239,28 @@ function registerTournament(client) {
   });
   client.on("interactionCreate", async i => {
     try {
-      if (i.isButton() && i.customId.startsWith("madara_match_vote_")) return handleVote(i, client);\n      if (i.isButton() && i.customId === "madara_team_invite") {\n        const reg = state.registrations.find(r => r.discordUserId === i.user.id);\n        if (!reg) return i.reply({ content: "Nuk u gjet ekipi yt. Regjistrohu fillimisht.", ephemeral: true });\n        if (reg.teammateDiscordUserId) return i.reply({ content: "Shoku yt eshte lidhur tashme me ekipin.", ephemeral: true });\n        const modal = new ModalBuilder().setCustomId("madara_team_invite_modal").setTitle("Fto shokun ne ekip");\n        modal.addComponents(new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId("teammate_id").setLabel("Discord ID ose @mention").setPlaceholder("Shembull: 123456789012345678").setStyle(TextInputStyle.Short).setRequired(true).setMinLength(17).setMaxLength(25)));\n        return i.showModal(modal);\n      }\n      if (i.isButton() && i.customId.startsWith("madara_team_accept_")) {\n        const captainId = i.customId.slice("madara_team_accept_".length);\n        const reg = state.registrations.find(r => r.discordUserId === captainId);\n        if (!reg || reg.invitedTeammateId !== i.user.id) return i.reply({ content: "Kjo ftese nuk eshte per llogarine tende ose nuk eshte me aktive.", ephemeral: true });\n        if (state.registrations.some(r => r.discordUserId === i.user.id || r.teammateDiscordUserId === i.user.id)) return i.reply({ content: "Je lidhur tashme me nje ekip tjeter.", ephemeral: true });\n        reg.teammateDiscordUserId = i.user.id; reg.invitedTeammateId = null; reg.teammateAcceptedAt = new Date().toISOString(); save();\n        for (const match of state.matches.filter(m => [m.team1.team, m.team2.team].includes(reg.team))) {\n          const ch = await client.channels.fetch(match.channelId).catch(() => null);\n          if (ch) { await ch.permissionOverwrites.edit(i.user.id, { ViewChannel: true, SendMessages: true, ReadMessageHistory: true, AttachFiles: true, EmbedLinks: true }).catch(() => {}); await ch.send("👥 <@" + i.user.id + "> u lidh me ekipin **" + reg.team + "** dhe tani ka akses ne kete ticket."); }\n        }\n        await i.message.edit({ content: "✅ <@" + i.user.id + "> pranoi ftesen dhe u lidh me ekipin **" + reg.team + "**.", components: [] }).catch(() => {});\n        return i.reply({ content: "U lidhe me ekipin **" + reg.team + "**. Tani ke akses ne ticket-in e tij.", ephemeral: true });\n      }
+      if (i.isButton() && i.customId.startsWith("madara_match_vote_")) return handleVote(i, client);
+      if (i.isButton() && i.customId === "madara_team_invite") {
+        const reg = state.registrations.find(r => r.discordUserId === i.user.id);
+        if (!reg) return i.reply({ content: "Nuk u gjet ekipi yt. Regjistrohu fillimisht.", ephemeral: true });
+        if (reg.teammateDiscordUserId) return i.reply({ content: "Shoku yt eshte lidhur tashme me ekipin.", ephemeral: true });
+        const modal = new ModalBuilder().setCustomId("madara_team_invite_modal").setTitle("Fto shokun ne ekip");
+        modal.addComponents(new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId("teammate_id").setLabel("Discord ID ose @mention").setPlaceholder("Shembull: 123456789012345678").setStyle(TextInputStyle.Short).setRequired(true).setMinLength(17).setMaxLength(25)));
+        return i.showModal(modal);
+      }
+      if (i.isButton() && i.customId.startsWith("madara_team_accept_")) {
+        const captainId = i.customId.slice("madara_team_accept_".length);
+        const reg = state.registrations.find(r => r.discordUserId === captainId);
+        if (!reg || reg.invitedTeammateId !== i.user.id) return i.reply({ content: "Kjo ftese nuk eshte per llogarine tende ose nuk eshte me aktive.", ephemeral: true });
+        if (state.registrations.some(r => r.discordUserId === i.user.id || r.teammateDiscordUserId === i.user.id)) return i.reply({ content: "Je lidhur tashme me nje ekip tjeter.", ephemeral: true });
+        reg.teammateDiscordUserId = i.user.id; reg.invitedTeammateId = null; reg.teammateAcceptedAt = new Date().toISOString(); save();
+        for (const match of state.matches.filter(m => [m.team1.team, m.team2.team].includes(reg.team))) {
+          const ch = await client.channels.fetch(match.channelId).catch(() => null);
+          if (ch) { await ch.permissionOverwrites.edit(i.user.id, { ViewChannel: true, SendMessages: true, ReadMessageHistory: true, AttachFiles: true, EmbedLinks: true }).catch(() => {}); await ch.send("👥 <@" + i.user.id + "> u lidh me ekipin **" + reg.team + "** dhe tani ka akses ne kete ticket."); }
+        }
+        await i.message.edit({ content: "✅ <@" + i.user.id + "> pranoi ftesen dhe u lidh me ekipin **" + reg.team + "**.", components: [] }).catch(() => {});
+        return i.reply({ content: "U lidhe me ekipin **" + reg.team + "**. Tani ke akses ne ticket-in e tij.", ephemeral: true });
+      }
       if (i.isButton() && i.customId === OPEN_ID) {
         if (state.status !== "open") return i.reply({ content: "Regjistrimet jane mbyllur.", ephemeral: true });
         const modal = new ModalBuilder().setCustomId("madara_tournament_modal").setTitle("Regjistrimi DUO");
@@ -247,7 +271,23 @@ function registerTournament(client) {
         modal.addComponents(...fields.map(([id, label, placeholder, min, max]) => new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId(id).setLabel(label).setPlaceholder(placeholder).setStyle(TextInputStyle.Short).setMinLength(min).setMaxLength(max).setRequired(true))));
         return i.showModal(modal);
       }
-      if (i.isModalSubmit() && i.customId === "madara_team_invite_modal") {\n        const reg = state.registrations.find(r => r.discordUserId === i.user.id);\n        if (!reg) return i.reply({ content: "Nuk u gjet regjistrimi yt.", ephemeral: true });\n        if (reg.teammateDiscordUserId) return i.reply({ content: "Ekipi yt ka tashme nje shok te lidhur.", ephemeral: true });\n        const raw = i.fields.getTextInputValue("teammate_id").trim();\n        const teammateId = raw.replace(/[<@!>]/g, "");\n        if (!/^\\d{17,20}$/.test(teammateId) || teammateId === i.user.id) return i.reply({ content: "Vendos nje Discord ID te vlefshem te nje personi tjeter.", ephemeral: true });\n        if (state.registrations.some(r => r.discordUserId === teammateId || r.teammateDiscordUserId === teammateId || r.invitedTeammateId === teammateId)) return i.reply({ content: "Ky person eshte regjistruar ose ka nje ftese aktive ne nje ekip tjeter.", ephemeral: true });\n        const member = await i.guild.members.fetch(teammateId).catch(() => null);\n        if (!member) return i.reply({ content: "Nuk e gjeta kete person ne serverin MADARA GAMING. Kontrollo Discord ID.", ephemeral: true });\n        reg.invitedTeammateId = teammateId; reg.invitedAt = new Date().toISOString(); save();\n        const channel = state.panelChannelId ? await i.guild.channels.fetch(state.panelChannelId).catch(() => null) : null;\n        if (!channel?.isTextBased()) return i.reply({ content: "Nuk u gjet kanali i regjistrimit. Kontakto stafin.", ephemeral: true });\n        await channel.send({ content: "📨 <@" + teammateId + ">, <@" + i.user.id + "> te fton te behesh pjese e ekipit **" + reg.team + "**. Pranoje ftesen me butonin me poshte.", components: [new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId("madara_team_accept_" + i.user.id).setLabel("Prano ftesen").setEmoji("✅").setStyle(ButtonStyle.Success))] });\n        return i.reply({ content: "Ftesa iu dergua <@" + teammateId + ">. Prit qe ai/ajo ta pranoje.", ephemeral: true });\n      }\n      if (i.isModalSubmit() && i.customId === "madara_tournament_modal") {
+      if (i.isModalSubmit() && i.customId === "madara_team_invite_modal") {
+        const reg = state.registrations.find(r => r.discordUserId === i.user.id);
+        if (!reg) return i.reply({ content: "Nuk u gjet regjistrimi yt.", ephemeral: true });
+        if (reg.teammateDiscordUserId) return i.reply({ content: "Ekipi yt ka tashme nje shok te lidhur.", ephemeral: true });
+        const raw = i.fields.getTextInputValue("teammate_id").trim();
+        const teammateId = raw.replace(/[<@!>]/g, "");
+        if (!/^\\d{17,20}$/.test(teammateId) || teammateId === i.user.id) return i.reply({ content: "Vendos nje Discord ID te vlefshem te nje personi tjeter.", ephemeral: true });
+        if (state.registrations.some(r => r.discordUserId === teammateId || r.teammateDiscordUserId === teammateId || r.invitedTeammateId === teammateId)) return i.reply({ content: "Ky person eshte regjistruar ose ka nje ftese aktive ne nje ekip tjeter.", ephemeral: true });
+        const member = await i.guild.members.fetch(teammateId).catch(() => null);
+        if (!member) return i.reply({ content: "Nuk e gjeta kete person ne serverin MADARA GAMING. Kontrollo Discord ID.", ephemeral: true });
+        reg.invitedTeammateId = teammateId; reg.invitedAt = new Date().toISOString(); save();
+        const channel = state.panelChannelId ? await i.guild.channels.fetch(state.panelChannelId).catch(() => null) : null;
+        if (!channel?.isTextBased()) return i.reply({ content: "Nuk u gjet kanali i regjistrimit. Kontakto stafin.", ephemeral: true });
+        await channel.send({ content: "📨 <@" + teammateId + ">, <@" + i.user.id + "> te fton te behesh pjese e ekipit **" + reg.team + "**. Pranoje ftesen me butonin me poshte.", components: [new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId("madara_team_accept_" + i.user.id).setLabel("Prano ftesen").setEmoji("✅").setStyle(ButtonStyle.Success))] });
+        return i.reply({ content: "Ftesa iu dergua <@" + teammateId + ">. Prit qe ai/ajo ta pranoje.", ephemeral: true });
+      }
+      if (i.isModalSubmit() && i.customId === "madara_tournament_modal") {
         if (state.status !== "open") return i.reply({ content: "Regjistrimet u mbyllen para se te perfundoje formulari.", ephemeral: true });
         const team = i.fields.getTextInputValue("team").trim();
         const gameUID = i.fields.getTextInputValue("game_uid").trim().replace(/\s/g, "");
@@ -274,7 +314,7 @@ function registerTournament(client) {
           await ch.send({ content: "<@" + one.discordUserId + "> <@" + two.discordUserId + "> — u krijua ndeshja juaj. Dergo Room ID dhe Password ketu. Pas lojes ngarkoni screenshot-in e proves.", embeds: [matchEmbed(match)] });
           notice += "\nNdeshja u krijua automatikisht me **" + one.team + " vs " + two.team + "**: " + ch;
         }
-        return i.reply({ content: notice + "\\nPasi te regjistrohesh, perdor butonin me poshte per te ftuar shokun ne ekip.", components: inviteButton(), ephemeral: true });
+        return i.reply({ content: notice + "\nPasi te regjistrohesh, perdor butonin me poshte per te ftuar shokun ne ekip.", components: inviteButton(), ephemeral: true });
       }
       if (!i.isChatInputCommand() || i.commandName !== "tournament") return;
       const sub = i.options.getSubcommand();
